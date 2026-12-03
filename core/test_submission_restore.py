@@ -80,7 +80,7 @@ class SubmissionRestoreTests(TestCase):
                     item = self.submission(status=status)
                     BookSubmission.objects.filter(pk=item.pk).update(is_removed=True, removed_at=timezone.now())
                     item.refresh_from_db()
-                    if state in {"draft", "upcoming", "active"}:
+                    if state in {"draft", "upcoming", "active", "finalizing", "completed", "archived"}:
                         self.restore(item, actor)
                         item.refresh_from_db()
                         self.assertEqual(item.status, status)

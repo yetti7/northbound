@@ -1,4 +1,5 @@
 """Prompt qualifications use the shared modifier ledger and existing score caches."""
+from .completion_reconciliation import completion_service
 from .discord_events import observe_book
 import json
 from zoneinfo import ZoneInfo
@@ -8,7 +9,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.db.models import Q
 from .models import (AuditEvent,BookSubmission,PromptClaim,PromptCategory,PromptCompletion,ModifierProvenance,MonthEnrollment,ScavengerPhotoSubmission)
-from .permissions import can_review_submission,is_active_floater
+from .permissions import can_review_submission,is_active_floater,staff_correction_window
 from .prompt_configuration import automation_excluded
 from .prompt_reservations import require_ready,assert_bingo_allowed,atomic_reservations
 
@@ -25,7 +26,8 @@ def _audit(book,actor,action,detail):
     AuditEvent.objects.create(actor=actor,group=book.month.group,action=action,object_type='ScavengerPhotoSubmission' if isinstance(book,ScavengerPhotoSubmission) else 'BookSubmission',object_id=str(book.pk),summary=json.dumps({'challenge_id':book.month_id,**detail},sort_keys=True,default=str))
 
 
-def _allowed(book,category):
+def _allowed(book,category,actor=None):
+    from .permissions import staff_correction_window
     require_ready()
     if automation_excluded(book.month) or not category.enabled:
         raise ValidationError('This Challenge/category is excluded or disabled for prompt qualifications.')
@@ -34,7 +36,7 @@ def _allowed(book,category):
     if isinstance(book,ScavengerPhotoSubmission):
         if category.kind != 'scavenger' or book.status != 'approved' or not book.reviewer_verified or not book.reviewed_by_id or not book.reviewed_at:
             raise ValidationError('Verified Photo approval is required before qualification.')
-        if book.month.status not in {'active','finalizing'}:
+        if book.month.status not in {'active','finalizing'} and (actor is None or not staff_correction_window(actor,book.month)):
             raise ValidationError('Photo scoring is unavailable in this lifecycle stage.')
     elif book.is_removed or book.status!='approved':raise ValidationError('Approve the book before confirming prompt qualification.')
     if category.kind=='bingo':assert_bingo_allowed(book)
@@ -75,6 +77,7 @@ def _source(claim,active,actor=None):
     elif not row.is_active:row.is_active=True;row.save(update_fields=['is_active'])
 
 
+@completion_service('prompt')
 def _completion(category,participant_id,actor,book,*,earned_only=False,late=False):
     category=PromptCategory.objects.select_for_update().get(pk=category.pk)
     if isinstance(book,ScavengerPhotoSubmission):
@@ -100,7 +103,7 @@ def _completion(category,participant_id,actor,book,*,earned_only=False,late=Fals
         if award and award.is_active:award.is_active=False;award.save(update_fields=['is_active'])
         if row and row.is_active:row.is_active=False;row.save(update_fields=['is_active'])
         return
-    _allowed(book,category)
+    _allowed(book,category,actor)
     first=award is None
     if first:
         if earned_only:raise ValidationError('Historical completion has no frozen award evidence. Explicit recovery is required.')
@@ -151,7 +154,7 @@ def review_prompts(submission,actor,decisions,*,correction_authorization=None,re
     from .models import ChallengeMonth
     ChallengeMonth.objects.select_for_update().get(pk=submission.month_id)
     book=BookSubmission.objects.select_for_update().select_related('month__group','participant__user').get(pk=submission.pk)
-    if not actor.is_active or not can_review_submission(actor,book) or book.month.status not in {'active','finalizing'}:
+    if not actor.is_active or not can_review_submission(actor,book) or not staff_correction_window(actor,book.month):
         raise PermissionDenied('Current team-scoped prompt review authority is required.')
     if not isinstance(decisions,dict) or set(decisions)-set(TYPES) or any(v not in {'qualified','rejected'} for v in decisions.values()):
         raise ValidationError('Choose supported prompt decisions.')
@@ -161,7 +164,7 @@ def review_prompts(submission,actor,decisions,*,correction_authorization=None,re
     for kind,decision in decisions.items():
         claim=claims.get(kind)
         if not claim:raise ValidationError('This prompt selection is no longer current.')
-        _allowed(book,claim.category)
+        _allowed(book,claim.category,actor)
         if claim.state==decision:continue
         if decision=='rejected':
             from .reader_rejections import validate_reason
@@ -171,7 +174,7 @@ def review_prompts(submission,actor,decisions,*,correction_authorization=None,re
         if is_active_floater(book.month,book.participant_id):raise ValidationError('Floaters cannot receive prompt points.')
         if decision=='qualified':
             from .prompt_reservations import _validate_prompt
-            _validate_prompt(book,kind,claim.prompt_id)
+            _validate_prompt(book,kind,claim.prompt_id,actor=actor)
             from .late_approval import departure_evidence
             if late and not (book.late_approval_evidence and departure_evidence(book,enrollment)):
                 raise ValidationError('Late prompt approval requires verified historical participation evidence.')
@@ -180,8 +183,8 @@ def review_prompts(submission,actor,decisions,*,correction_authorization=None,re
             if claim.earning_evidence and claim.earning_evidence.get('identity')!=identity(book):
                 raise ValidationError('The book identity changed after this qualification. Preview removal and select a new claim for review.')
             if not claim.earning_evidence:
-                if late and 'points' not in claim.selection_evidence:raise ValidationError('Late prompt approval lacks captured point evidence.')
-                claim.earning_evidence={'amount':claim.selection_evidence['points'] if late else claim.prompt.points,
+                if (late or book.month.status in {'completed','archived'}) and 'points' not in claim.selection_evidence:raise ValidationError('Historical prompt approval lacks captured point evidence.')
+                claim.earning_evidence={'amount':claim.selection_evidence['points'] if late or book.month.status in {'completed','archived'} else claim.prompt.points,
                     'description':claim.selection_evidence['description'],'revision':claim.prompt.revision,
                     'effective_date':str(book.completed_on),'identity':identity(book),'first_qualified_at':timezone.now().isoformat(),'reviewer_id':actor.pk}
                 claim._first_award=True
@@ -216,7 +219,7 @@ def lifecycle(book,previous=None,actor=None):
         if automation_excluded(book.month):raise ValidationError('This Challenge is excluded from prompt processing.')
         if desired in {'qualified','reserved'}:
             if desired=='qualified':
-                _allowed(book,claim.category)
+                _allowed(book,claim.category,actor)
                 if claim.earning_evidence.get('identity')!=identity(book):raise ValidationError('Prompt earning identity changed; historical recovery review is required.')
                 from .recovery_scoring import ordinary_restore_preserves_attribution
                 if not ordinary_restore_preserves_attribution(book):
@@ -230,7 +233,7 @@ def lifecycle(book,previous=None,actor=None):
                 if competing or not claim.prompt.is_active:raise ValidationError('The original prompt is unavailable for restoration.')
             else:
                 from .prompt_reservations import _validate_prompt
-                _validate_prompt(book,claim.category.kind,claim.prompt_id)
+                _validate_prompt(book,claim.category.kind,claim.prompt_id,actor=actor)
         before=claim.state;claim.state=desired;claim.save(update_fields=['state'])
         _source(claim,desired=='qualified',actor)
         late=MonthEnrollment.objects.filter(month=book.month,participant=book.participant,is_active=False).exists()
@@ -240,8 +243,8 @@ def lifecycle(book,previous=None,actor=None):
     refresh_submission_score(book)
 
 
-def pending_submission_ids(month):
+def pending_submission_ids(month,actor=None):
     from .prompt_reservations import reservations_ready
-    if not reservations_ready() or automation_excluded(month) or month.status not in {'active','finalizing'}:return PromptClaim.objects.none().values('submission_id')
+    if not reservations_ready() or automation_excluded(month) or (month.status not in {'active','finalizing'} and (actor is None or not staff_correction_window(actor,month))):return PromptClaim.objects.none().values('submission_id')
     return PromptClaim.objects.filter(category__month=month,category__enabled=True,is_current=True,state='reserved',submission__is_removed=False,
         submission__status__in=['pending','approved']).values('submission_id')

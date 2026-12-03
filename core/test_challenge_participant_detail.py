@@ -84,8 +84,8 @@ class ChallengeParticipantDetailTests(TestCase):
         response = self.get_as("host", reverse("month-participant-list", kwargs={"group_slug": self.group.slug, "month_pk": self.month.pk}))
         self.assertContains(response, "<th>Registration</th>", html=True)
         self.assertContains(response, '<span class="pill status-badge status-success">Active</span>', html=True)
-        self.assertContains(response, 'aria-label="Challenge participant planning table"')
-        self.assertContains(response, "Edit Team")
+        self.assertContains(response, 'aria-label="Challenge participant management table"')
+        self.assertContains(response, "data-team-select")
         self.assertContains(response, "Remove")
         self.assertNotContains(response, "View Registration")
         self.assertNotContains(response, "Open registration detail")
@@ -118,7 +118,7 @@ class ChallengeParticipantDetailTests(TestCase):
         self.assertContains(floater, "<dt>Base</dt>", html=True)
         self.assertContains(floater, ">100<")
         self.assertContains(floater, ">25<")
-        self.assertContains(floater, "Modifiers / Rewards")
+        self.assertContains(floater, "Bonus Pages")
 
     def test_submissions_and_active_provenance_are_reader_and_challenge_scoped(self):
         other_submission = BookSubmission.objects.create(
@@ -257,12 +257,12 @@ class ChallengeParticipantDetailTests(TestCase):
         url = reverse("month-participant-list", args=[self.group.slug, self.month.pk])
         response = self.client.get(url)
         self.assertContains(response, "Search Readers")
-        self.assertContains(response, 'placeholder="Display Name"')
-        self.assertContains(response, 'data-username="NorthVisible"', count=2)
-        self.assertContains(response, 'data-discord="NorthVisible"', count=2)
+        self.assertContains(response, 'type="search" data-search')
+        self.assertContains(response, 'data-search-extra="NorthVisible"', count=1)
+        self.assertNotContains(response, 'data-search-extra="SouthPrivate"')
         self.assertContains(response, "SouthPrivate")
         self.assertNotContains(response, 'data-discord="SouthPrivate"')
-        self.assertContains(response, "participant_search.js")
+        self.assertContains(response, "participant_management.js")
 
     def test_team_books_are_independent_of_scores_and_follow_current_assignment(self):
         from .participation import assign_participant_to_team

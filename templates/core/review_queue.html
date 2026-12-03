@@ -2,7 +2,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/photo_submissions.css' %}"><link rel="stylesheet" href="{% static 'css/review_queue.css' %}">{% endblock %}
 {% block title %}Review Queue · {{ month.name }}{% endblock %}
 {% block content %}{% if prompt_report_available %}<p><a class="button secondary" href="{% url 'prompt-progress-report' month.group.slug month.pk %}">Prompt Progress Report</a></p>{% endif %}
-<div class="page-heading page-header"><div class="page-header-content"><p class="eyebrow"><a href="{{ month.get_absolute_url }}">{{ month.name }}</a></p><h1>Review Queue</h1><p class="lede">{{ review_scope_label }}. {% if can_review_books %}Review pending submissions, Theme claims and Immersive requests.{% else %}Review existing Immersive requests. Normal book reviews remain closed.{% endif %}</p></div>{% if can_review_books %}<div class="page-actions"><a class="button secondary" href="{% url 'personal-tbr-match-list' month.group.slug month.pk %}">Personal TBR Matches</a></div>{% endif %}</div>
+<div class="page-heading page-header"><div class="page-header-content"><p class="eyebrow"><a href="{{ month.get_absolute_url }}">{{ month.name }}</a></p><h1>Review Queue</h1><p class="lede">{{ review_scope_label }}. {% if can_review_books %}Review submissions, qualifications and existing requests.{% else %}Review the requests available within your scope.{% endif %}</p></div>{% if can_review_books %}<div class="page-actions"><a class="button secondary" href="{% url 'personal-tbr-match-list' month.group.slug month.pk %}">Personal TBR Matches</a></div>{% endif %}</div>
 {% if can_view_staff_activity %}<p><a class="button secondary" href="{% url 'submission-activity' month.group.slug month.pk %}">Recent Activity</a></p>{% endif %}
 <p class="review-queue-total">{{ queue_total }} pending review item{{ queue_total|pluralize }} · {{ queue_readers }} Reader{{ queue_readers|pluralize }}</p>
 <div class="review-team-list">
@@ -14,7 +14,6 @@
 {% for claim in row.immersive %}<p>{{ claim.captured_percent }}% · {{ claim.submission.approved_pages }} approved base pages · {{ claim.calculated_bonus }} bonus pages</p>{% endfor %}</div>
 <div class="review-row-actions">{% if row.kind == 'book' %}<a class="button secondary" {% url 'submission-manage' month.group.slug month.pk row.book.pk as review_url %}href="{% navigation_url review_url|add:'?section=review' %}">Review &amp; Scoring</a>
 {% include 'core/includes/hardcover_link.html' with url=row.book.hardcover_url book_title=row.book.title %}
-{% for claim in row.immersive %}<a href="{% url 'immersive-action' month.group.slug month.pk claim.pk 'approve' %}">Approve Immersive</a><a href="{% url 'immersive-action' month.group.slug month.pk claim.pk 'reject' %}">Reject Immersive</a>{% endfor %}
 {% else %}<a class="button secondary" href="{% url 'photo-review' month.group.slug month.pk row.photo.pk %}">Review Photo</a>{% if row.photo.discord_message_url %}<a href="{{ row.photo.discord_message_url }}" target="_blank" rel="noopener noreferrer">View Discord Post</a>{% endif %}{% endif %}</div>
 </article>{% endfor %}</div></details>{% endfor %}</details>{% empty %}<div class="empty-state"><strong>No pending reviews.</strong></div>{% endfor %}</div>
 {% endblock %}

@@ -1,5 +1,7 @@
 # Group Owner Guide
 
+Current workflow guidance for v1.1.5. Versioned historical notes below remain historical.
+
 A Group is your reading community's home in Northbound. It brings together
 Members, shared announcements and the Challenges your community runs. As Group
 Owner, you manage membership, choose who helps you, and oversee Challenge setup
@@ -166,16 +168,22 @@ closes. For a set period, **Editing Duration (Hours)** runs from the Reader's
 registration. Once registration responses have been collected, the question
 structure and answer-editing policy are locked. Set expectations beforehand.
 
-Use **Challenge Participants** for planning: it shows registration state, team,
-**Avg Pages**, **Last Challenge**, **Completed**, and available Discord usernames.
-Historical planning figures use approved base pages from eligible Completed
-Challenges in this Group, not the current Challenge's bonuses. A missing history
-figure is not the same as zero reading.
+Use **Challenge Participants** for the compact Reader, Team, Registration and Actions
+list. Authorized Team dropdown changes survive search/filter/sort and save together
+through either Save Changes button. Consequential transfers have one combined impact
+confirmation; Team Leader appointment effects appear only when affected.
 
-Hosts handle **Add Participant**, **Edit Team**, participant **Remove** and
-**Reactivate**. Removal ends active participation rather than deleting its history;
-reactivation brings that participation back. Agree team balancing and participant
-changes with them instead of changing permanent Group roles.
+Eligible Challenge-wide registration-answer managers can export the entire saved
+list to Excel, with ordered answers and cumulative Group historical statistics from
+eligible Completed and Archived Challenges. Base columns use Approved Pages only;
+bonus-inclusive columns use authoritative individual scores and exclude direct Team
+Game credit. Filters and unsaved proposals do not affect export. See the
+[Host participant guide](HOST_GUIDE.md#use-challenge-participants) for eligibility and columns.
+
+Hosts retain Add Participant, Assign Participant, Remove and Reactivate operations
+under existing lifecycle and scope restrictions. Correct Registration replaces the
+old longer action label. This does not grant registration-answer access to every
+reviewer or Team notification manager.
 
 Treat registration answers and planning information as private community-management
 information. Your operational access to a Discord username does not make it public.
@@ -185,9 +193,10 @@ preference for them.
 ## Agree scoring and review expectations
 
 Readers submit completed books; authorized reviewers approve the base pages and
-applicable claims. Hosts and Floaters review across the Challenge; Team Leaders
-review within their team. Ownership or Moderator status alone does not grant
-book-review authority. Review takes place in **Active** and **Finalizing**.
+applicable claims. Hosts retain their configured Restricted/Unrestricted scope,
+Floaters their assigned Challenge scope, and Team Leaders their current Team scope. Ownership or Moderator status alone does not grant
+book-review authority. Authorized staff corrections cover **Active**, **Finalizing**
+and **Completed**; **Archived** corrections require Platform Administrator authority.
 
 Reports keep three ideas separate:
 
@@ -218,56 +227,45 @@ pages. Disabling BOTM preserves configured books; it is not a way to delete the 
 
 ### Personal TBR
 
-Under **Signup Questions → Personal TBR**, you or a Host can select **Enable
-Personal TBR**, configure **Per-book TBR Bonus Pages** and **Full 9-Book TBR
-Completion Bonus Pages**, then **Save Personal TBR Settings**.
+Readers manage up to nine entries until the configured Challenge start timestamp or
+an earlier Active transition, independently of registration confirmation or closure.
+The full-list reading bonus uses the applicable nine-book completion. Saved entries
+and registration confirmation remain distinct.
 
-Readers may prepare up to nine planned books as part of registration. Their TBR
-locks when they confirm registration, even if registration answers remain editable.
-The full-list bonus requires a nine-book list and qualifying completion of all
-nine books. Ask Hosts to oversee completion and review; do not promise Readers
-that reopening an answer-editing window will unlock their confirmed list.
+Open the Reader's Participant Detail → **Manage TBR**. Platform Administrators also
+have ordinary TBR Management. Existing Group, Challenge and Team scope boundaries
+remain. Add/Edit/Replace/Remove work on individual entries, preserving unrelated IDs
+and positions. Routine notes are optional; credit changes use one concise impact
+confirmation. Referenced/completed entries retain their original identity/history when
+retired. Qualifications and completion bonuses reconcile atomically, preserving original
+award amounts/attribution. Descriptive changes keep credit intact.
 
-You and Group Moderators can use **Challenge Participants → Manage TBR** or the
-Reader's Participant Detail to help with an existing Challenge enrollment, without
-a Host assignment. Platform Owners can help any Reader across all Groups and
-Challenges without membership or staffing, using the same protected editor.
-Hosts and Floaters can help throughout their assigned Challenge;
-Team Leaders are restricted to Readers currently on their own team.
-
-**Save TBR** keeps an incomplete list as a draft; **Save & Complete TBR** requires
-nine valid selections and finalizes only that list, not Challenge registration or
-reading completion. Staff may correct selections after the Reader lock, but books
-with match or award history must retain their selection and position. Established
-awards and historical snapshots remain intact; conflicting edits are blocked.
-Changes identify their author and time.
-
-Staff search uses their own authorized Hardcover connection first, then the Group
-catalog connection, with manual entry always available. It never uses the Reader's
-private credentials or synchronizes reading activity to staff or Group accounts.
-This TBR-only permission does not grant registration-answer or account access.
-Search results and selected rows include cover previews. Manual books may use an
-optional HTTP/HTTPS **Cover URL**; no upload is required. Missing artwork uses a
-placeholder, and selected Hardcover edition artwork is retained when saved.
-Existing selections and cover snapshots are preserved.
-See the [staff TBR workflow](HOST_GUIDE.md#help-a-reader-manage-their-challenge-tbr).
+Search uses staff credentials, then the Group catalog connection, never the Reader's
+private connection. Manual entry and existing cover previews remain available. TBR
+management does not complete registration or synchronize reading to staff accounts.
+See [staff TBR management](HOST_GUIDE.md#help-a-reader-manage-their-challenge-tbr).
 
 ### Games and manual rewards
 
-**Games** are Challenge-scoped activities with manual bonus-page rewards. Hosts
-enable them in Challenge Settings and use **Apply Reward** for **Individual**,
-**Team** or **Challenge-wide** targets. The specified amount applies to each
-recipient, not as a pool divided between them.
+Hosts can award once directly to a Team, or use the existing Team Members, Challenge
+Members or Individual targets. Direct Team awards do not create Reader credit and
+remain with their original Team through transfers. Reports distinguish Team-only points
+from reading and individual contributions. New ordinary awards cannot target Archived
+Teams; authorized historical correction/restoration preserves existing evidence.
 
-Hosts supply a **Reason / Note** and confirm the reward. The effective date is
-the Group-local date when it is applied, not an Owner-selected backdate. Recipients
-are fixed at that time; later team changes do not move the award to new recipients.
+Correct/Remove/Restore award actions retain history and one impact confirmation.
+Game Hide Until Opening/Hide After Closing settings default off, use Group-local
+timestamps and do not affect existing awards. See [Games](HOST_GUIDE.md#run-games-and-apply-manual-rewards).
 
-Hosts can inspect **Reward History**, including who applied a reward, its reason
-and recipients. **Void Reward** removes that reward's scoring effect while retaining
-its visible history and void reason. It is not an invisible deletion. As Owner,
-agree the reward policy and ask Hosts to resolve mistakes; detailed reward operation
-requires Host authority. Disabling Games preserves existing rewards and scores.
+### Team Reader Rumble notifications
+
+Each Team can independently configure its Discord destination, schedule, Top 5–25
+slots, Base/Bonus/zero-score inclusion and previous-message deletion. Enablement
+authorizes external publication of Display Names, rankings and selected scores,
+including restricted Challenge scores. This does not grant configuration-only actors
+score-view authority. Existing scoped staffing/Platform authorization and master controls
+apply. Team destinations/history stay separate from Group and Moderator notifications.
+See [Team Reader Rumble](DISCORD_NOTIFICATIONS.md#team-reader-rumble).
 
 ## Monitor totals, visibility and progress
 
@@ -319,8 +317,8 @@ Archived**. Hosts can also move the lifecycle, so agree who makes final decision
 
 - In **Finalizing**, finish outstanding review. Many setup controls are no longer
   available; this is not another registration period.
-- Move to **Completed** when review and results are ready. Normal review is no
-  longer available there.
+- Move to **Completed** when results are ready. Authorized staff can still make
+  ordinary corrections without reopening Reader participation.
 - Move to **Archived** when you want to put the Challenge away. History is retained,
   but there is no normal lifecycle action to bring an Archived Challenge back.
 
@@ -390,7 +388,7 @@ current and for the right Challenge before changing anything else.
 **Registration is unavailable.** Check the displayed registration status,
 opening/closing times, automatic-action checkboxes and Challenge stage. Upcoming
 alone does not mean Open. Answer-editing windows are separate, and they do not
-unlock a confirmed Personal TBR.
+override the TBR Challenge-start lock. Confirmation itself does not lock TBR.
 
 **I can see a score but cannot open the Reader's details.** This is the separate
 review-scope restriction. Work with the Host, or assign yourself Host if that is

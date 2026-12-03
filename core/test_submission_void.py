@@ -124,7 +124,7 @@ class SubmissionVoidTests(TestCase):
                 self.month.status = status
                 ChallengeMonth.objects.filter(pk=self.month.pk).update(status=self.month.status)
                 item.month = self.month
-                allowed = status in ('draft', 'upcoming', 'active')
+                allowed = status in ('draft', 'upcoming', 'active', 'finalizing', 'completed') or (status=='archived' and role=='platform')
                 with self.subTest(role=role, status=status):
                     self.assertTrue(can_void_submission(actor, item))
                     response = self.client.get(self.void_url(item))
@@ -206,6 +206,8 @@ class SubmissionVoidTests(TestCase):
         self.client.force_login(self.actor('host'))
         self.month.status = 'completed'
         ChallengeMonth.objects.filter(pk=self.month.pk).update(status=self.month.status)
+        self.assertContains(self.client.get(self.detail_url()), 'Void Submission')
+        ChallengeMonth.objects.filter(pk=self.month.pk).update(status='archived')
         self.assertNotContains(self.client.get(self.detail_url()), 'Void Submission')
 
     def test_theme_botm_and_checkpoint_history_after_void(self):

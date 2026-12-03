@@ -1,107 +1,53 @@
-# Unified Submission Management (Issue #7, Phase 7B)
+# Book workspace
 
-The primary staff destination is submission-manage with section=overview, edit,
-qualifications, review or history. Five ordinary links support deep links, keyboard
-navigation and no-JavaScript use. A single compact saved-record summary shows
-identity, Reader/Team/Challenge, status, format/pages and qualification state.
-Summary data is reloaded separately from bound forms so failed edits never appear
-to have changed the saved book. Reader notes remain limited to existing review
-access. The wider CSS is scoped to this workspace; other forms retain their limits.
+Open a book from Review Queue or Book Management to review, edit and approve it in
+one place. Book workspace, Edition & advanced details and History share the saved
+book summary. Existing review/edit/qualification routes remain compatible.
 
-## Sections
+## Review and edit
 
-- Overview shows evidence, warnings and the next appropriate action. Pending
-  review links to Review & Scoring; approved book corrections go to Edit Book.
-  Void/restore still open dedicated confirmation pages.
-- Edit Book opens the existing compact correction form with Book Details and
-  Pages & Completion expanded. Themes and verified Hardcover association retain
-  their existing controls. Manual format correction is unsupported and shown
-  read-only; verified edition changes keep their existing format behavior.
-  Approved corrections still generate signed impact previews. Focused and
-  advanced correction adapters remain available without duplicated book summaries.
-- Qualifications shows current BOTM/TBR decisions, Reader requests, available
-  matching evidence and independent Immersive state. Foundation candidate
-  confirmation, Reader-request review, existing credit reversal/restoration and
-  exceptional assignment are labeled separately. Existing-credit links preselect
-  only a scoped target/operation on GET; no decision or write is made by navigation.
-  Existing permission and eligibility checks still govern every POST.
-- Review & Scoring retains ordinary book/page/Theme review and matching tokens.
-  Current saved scoring is visible separately from proposed form values. Browser
-  submissions return to this section. Older direct review POST clients without
-  workspace_return keep their original queue return behavior.
-- History uses submission_timeline with its existing authorization and event
-  filtering. Pagination retains the active section and signed list origin.
+Book Audit shows the Reader, Team, Challenge, title/author, format, reference links,
+Recorded Pages, Approved Pages, verification and notes. Eligible pending-book details
+and qualification selections can be corrected inline. Independent decisions default
+to Leave unchanged: regular approval never implicitly approves Themes, Immersive
+Reading, Bingo or Scavenger Hunt book prompts. Photos keep their separate review page.
+Required Reader-facing rejection reasons remain meaningful; routine correction notes
+are optional. Already-approved books with pending qualifications remain reviewable.
 
-## Operation and compatibility boundaries
+Pending Immersive requests are decided in Save Audit. When enabled and no request
+exists, an authorized reviewer can explicitly add and approve the missed qualification
+alongside an eligible pending book. Staff can also add missed Immersive qualifications
+on approved books without reopening them. The actual staff actor and captured rate
+are retained; existing requests do not receive a replacement rate.
 
-GET section adapters reuse existing views. Forms explicitly target their original
-POST endpoints, not a combined Save handler. The primary Manage route remains GET
-only, with its original access guard. Existing review, editor, focused correction,
-advanced correction, credit and history URLs remain usable. Invalid forms render
-in the affected section with bound values and original tokens. Previews are never
-redirected away or converted to normal saves.
+## Corrections to earned credit
 
-Exceptional credit previews and Immersive approve/reject/withdraw/revoke
-confirmations remain distinct operations. Staff Immersive status is consolidated
-into Qualifications; Reader Immersive pages remain simple. Void/restore retain
-separate services and confirmation routes. Workspace-initiated state actions return
-to Overview or the existing authorized History fallback when Manage access no
-longer applies. Void validation errors retain their reason instead of navigating
-away. No write transaction or service authorization predicate is widened.
+Eligible score-neutral edits save directly. Changes affecting credit present one
+concise impact summary and confirmation in the workspace. BOTM/TBR assignment,
+reassignment, removal and restoration reuse existing transactional services. Related
+completion bonuses are reconciled atomically; original award amounts, earning evidence
+and attribution remain intact. Unrelated qualifications and pending Reader correction
+requests remain unchanged. Missing/inconsistent historical evidence requires repair.
 
-All section links and form actions preserve only valid, user-bound, same-context
-signed navigation origins. Unknown section names fail closed. Unsaved-change
-warnings compare each form separately, including silent edition-field changes and
-server-rendered preview/error state. Submitting a form suppresses the warning for
-that form only; dirty independent forms still warn. Full-page navigation always
-works without JavaScript. Focus indicators and wrapping section navigation support
-375/440/768/1280px layouts without changing global form widths.
+The deliberate advanced editor remains available for supported edition associations
+and corrections. Book void/restore and destructive repair retain appropriate separate
+safeguards; consolidation does not turn them into an ordinary Save Audit decision.
 
-## Permissions and unchanged policy
+## Permissions and navigation
 
-submission_workspace.py composes existing can_edit_submission,
-can_review_submission, can_manage_credit and Immersive predicates for presentation.
-Phase 7C delegates exceptional credit to the existing scoped review roles; see
-SUBMISSION_PERMISSIONS.md. Team and Challenge boundaries remain unchanged. Participating Host restrictions, Team
-transfers, departed Reader checks and ordinary self-approval remain in existing
-services. Immersive's independent-review requirement remains separate.
+Every operation rechecks its own role, Team/Challenge scope, eligibility and lifecycle.
+An Immersive-only reviewer gains no ordinary book/prompt authority. Authorized staff
+can correct Active, Finalizing and Completed Challenges; Archived corrections require
+Platform Administrator authority. Reader ownership rules are separate.
 
-Reader details, pending edits, post-submission requests and TBR artwork workflows
-are preserved. Ordinary Readers cannot enter staff management or its POST controls.
-Scoped Reader history remains the existing simpler page. Staff who can read
-history but do not pass the existing Manage guard retain that authorized legacy
-history page rather than receiving new management access.
+Signed state rejects stale/conflicting decisions before atomic application. Invalid
+operations cannot partially approve a book or duplicate qualification credit. Earned
+credit never changes through an unchanged decision.
 
-Phase 7C closes the former approved-page Review bypass. Already-approved pages,
-status and Themes are read-only in Review. Scoring corrections use the existing
-signed Edit Book preview; qualification decisions use their existing separate
-services. Notes-only reviews preserve saved scoring without resynchronization.
+Queue-origin audits return to Review Queue using the validated origin context.
+Book-management corrections return to their originating workspace. Arbitrary return
+URLs are not accepted. Queue/Needs Attention totals count eligible review tasks, not
+unique books; resolving one qualification does not remove other pending tasks.
 
-No scoring, matching, bonus, frozen-award, audit, outbox or lifecycle calculation is
-changed. No model migration, dependency, image rebuild, worker or Discord
-activation is required. Subsequent Discord work remains outside this implementation.
-
-## Phase 7B acceptance evidence
-
-Focused regression runs cover workspace adapters, correction/association services,
-qualification requests and credit, scoped review, Reader pages, Themes, Immersive,
-void/restore, signed navigation and Discord correction transactions. The workspace
-module adds 19 tests; its JavaScript event harness covers dirty-form and preview
-warnings without network calls. Django checks and migration detection pass with
-no migrations required.
-
-Browser checks used authenticated Dev GET renders with SQLite query_only enabled,
-and synthetic approved-preview/error renders from a disposable local test database.
-All five sections plus preview/error states fit 375, 440, 768 and 1280px frames
-without document overflow. Keyboard Tab exposed a visible 3px focus outline.
-Dirty-edit navigation was blocked in the in-app browser and worked again after
-reverting the field; this browser did not expose the native beforeunload dialog
-through its dialog API, so the warning contract is also verified by the event
-harness. No live form was submitted or acceptance record changed.
-
-The Dev deployment replaces only 27 runtime files, retaining the existing image
-and read-only source mounts. Health returns HTTP 200. All 67 database table
-fingerprints, migrations and 40 media files match the pre-deployment snapshot.
-Global automatic Discord delivery, scheduled delivery, legacy digest and Challenge
-scheduler remain disabled. Saved destination preferences are preserved, and no
-background worker or real Discord delivery was started.
+See [Reader corrections](READER_SUBMISSIONS.md), [permissions](SUBMISSION_PERMISSIONS.md)
+and [approved policies](PRODUCT_POLICIES.md).

@@ -1,12 +1,13 @@
 (() => {
   const form = document.querySelector('[data-unified-review]');
   if (!form) return;
+  const value = name => {
+    const field = form.querySelector(`[name="${name}"]`);
+    return field?.type === 'radio' ? form.querySelector(`[name="${name}"]:checked`)?.value : field?.value;
+  };
   function update() {
-    const status = form.querySelector('[name="status"]');
-    const domains = ['botm','tbr'].filter(domain => form.querySelector(`[name="confirm_${domain}"]`)?.checked);
-    form.querySelector('[data-review-submit]').textContent = status.value === 'approved'
-      ? (form.dataset.originalStatus === 'approved' ? 'Save Review' : 'Approve Book') + (domains.length ? ' + Confirm ' + domains.map(domain => domain.toUpperCase()).join(' & ') : '')
-      : 'Save Review';
+    for (const row of form.querySelectorAll('[data-audit-reason-for]'))
+      row.hidden = value(row.dataset.auditReasonFor) !== (row.dataset.auditReasonValue || 'rejected');
   }
   form.addEventListener('change', update); update();
 })();

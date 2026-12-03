@@ -73,7 +73,7 @@ class ReleasedPromptTests(TestCase):
                 review_prompts(book,self.actor,{'scavenger':'qualified'})
             else:
                 photo=create_photo_submission(month_id=self.month.pk,actor=self.reader.user,
-                    prompt_id=prompt.pk,reader_confirmed=True,discord_message_url='')
+                    prompt_id=prompt.pk,reader_confirmed=True,discord_message_url='https://discord.com/channels/1/2/3')
                 if prompt==self.scavenger[-1]:self.assertFalse(PromptCompletion.objects.exists())
                 review_photo_submission(photo_id=photo.pk,actor=self.actor,decision='approved',
                     reviewer_verified=True,version=photo_review_version(photo,self.actor))
@@ -88,11 +88,11 @@ class ReleasedPromptTests(TestCase):
             if stage!='active':
                 with self.assertRaises((ValidationError,PermissionDenied)):
                     create_photo_submission(month_id=self.month.pk,actor=self.reader.user,
-                        prompt_id=self.scavenger[5].pk,reader_confirmed=True)
+                        prompt_id=self.scavenger[5].pk,reader_confirmed=True,discord_message_url='https://discord.com/channels/1/2/3')
         ChallengeMonth.objects.filter(pk=self.month.pk).update(status='active');self.month.refresh_from_db()
         TeamAssignment.objects.filter(month=self.month,participant=self.reader).delete()
         photo=create_photo_submission(month_id=self.month.pk,actor=self.reader.user,
-            prompt_id=self.scavenger[5].pk,reader_confirmed=True)
+            prompt_id=self.scavenger[5].pk,reader_confirmed=True,discord_message_url='https://discord.com/channels/1/2/3')
         with self.assertRaises(ValidationError):
             review_photo_submission(photo_id=photo.pk,actor=self.actor,decision='approved',
                 reviewer_verified=True,version=photo_review_version(photo,self.actor))

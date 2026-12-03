@@ -69,3 +69,41 @@ Each request is bounded, but Groups are processed sequentially in the existing
 scheduler. Very large installations may eventually need a separate delivery worker;
 none is introduced here. Hourly delivery rows are retained; no automatic cleanup or
 backfill is performed.
+
+## Team Reader Rumble
+
+Team → **Edit Discord Notifications** configures an independent encrypted webhook,
+enablement (off by default), schedule in the Group timezone, Top 5/10/15/20/25 slots (default 20),
+Base and/or Bonus scoring, zero-score inclusion and Delete Previous (default on).
+At least one scoring category must be selected. Saving never sends a report.
+
+Platform Administrators configure all Teams. Hosts, Floaters and Team Leaders use
+existing Challenge/Team management scope; Restricted Hosts and Team Leaders cannot
+cross their authorized Teams. Readers have no configuration access. Configuration
+permission alone does not grant score-view or manual-send authority.
+
+Enabling Team notifications authorizes publishing that Team's Display Names, rankings
+and selected individual scores to its webhook, including when Challenge score visibility
+is restricted. Discord usernames/privacy preferences remain separate. Active enrolled
+Readers currently on the Team are ranked by the existing service, preserving transfer,
+tie, slot, zero-score and frozen-credit rules. Direct Team Game awards are excluded.
+
+Scheduled reports run during Active/Finalizing and skip empty rankings. **Send Reader
+Rumble Now** requires current configuration and score-view authority; authorized
+Completed final rankings can be sent manually. **Test webhook** sends only a guarded
+connectivity message. All actions respect global saved/process controls and Dev gating.
+Do not activate real delivery in Dev without separate approval and destination isolation.
+
+The accepted shared Canvas renderer creates PNGs in a short-lived Node child inside
+the application container. No extra service/worker is required. Rendering failure uses
+formatted text from the same authorized rankings. Mentions are disabled and text limits
+are enforced. Transport failure/ambiguity does not cause a second-format send. Diagnostics
+record safe failure/fallback status without webhook credentials or internal rendering errors.
+
+Claims prevent duplicate attempts. Previous messages are tracked by Team and webhook
+fingerprint, separately from Community/Moderator notifications. With Delete Previous,
+cleanup happens only after confirmed replacement (PNG or text); failed replacements
+retain the earlier message. Already-deleted messages are handled safely and bounded
+retries/status remain visible. Destination changes never delete another destination's
+messages. A database rollback cannot undo Discord deliveries or deletions; review
+restored delivery/cleanup state before resuming outbound schedules.

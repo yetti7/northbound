@@ -36,6 +36,9 @@ def _hash(value):
 
 
 def _load(pk):
+    from .models import ChallengeMonth
+    month_id = BookSubmission.objects.values_list('month_id', flat=True).get(pk=pk)
+    ChallengeMonth.objects.select_for_update().get(pk=month_id)
     return BookSubmission.objects.select_for_update().select_related('month__group','participant__user','catalog_book','catalog_edition').get(pk=pk)
 
 
@@ -59,6 +62,8 @@ def _summary(s):
         result[domain+'_completed']=model.objects.filter(**scope,is_qualifying=True,status='confirmed').count()
         result[domain+'_completion_bonus']=sum(award.objects.filter(**scope,is_qualifying=True).values_list('bonus_amount_snapshot',flat=True))
         result[domain+'_completion_dates']=[str(day) for day in award.objects.filter(**scope,is_qualifying=True).order_by('completion_set_fingerprint').values_list('effective_date',flat=True)]
+    from .completion_reconciliation import totals
+    result.update(totals(s))
     return result
 
 
@@ -89,11 +94,12 @@ def _protected(s, model, match, domain):
 
 def _operate(s, actor, *, domain, entry_id, operation, reason, acknowledge=False):
     if not can_manage_credit(actor,s):raise PermissionDenied('Administrative matching authority is required.')
-    if s.month.status not in {'active','finalizing'}:
-        raise ValidationError('Credit corrections require an Active or Finalizing Challenge.')
+    from .permissions import staff_correction_window
+    if not staff_correction_window(actor,s.month):
+        raise ValidationError('This Challenge is outside your correction authority.')
     if operation != 'reverse' and is_active_floater(s.month, s.participant_id):
         raise ValidationError('Active Floaters cannot receive new challenge credit.')
-    if not reason or not reason.strip():raise ValidationError('Explain why this credit needs correction.')
+    if not isinstance(reason,str) or len(reason)>2000:raise ValidationError('Enter a note of up to 2000 characters.')
     if operation not in {'assign','reverse','restore'} or domain not in {'botm','tbr'}:
         raise ValidationError('Choose a supported credit operation.')
     if s.status != 'approved' or s.is_removed:
@@ -116,8 +122,8 @@ def _operate(s, actor, *, domain, entry_id, operation, reason, acknowledge=False
     if operation=='assign' and match and match.status=='rejected':
         raise ValidationError('Use Restore to explicitly replace the previous rejection.')
     strength,_=identity_evidence(s,book)
-    if operation!='reverse' and strength=='conflict' and not acknowledge:
-        raise ValidationError('Acknowledge the conflicting book identities before proceeding.')
+    if operation!='reverse' and strength=='conflict' and not reason.strip():
+        raise ValidationError('Explain the conflicting book identities before applying this override.')
     if operation!='reverse' and competing(model,s,book,field,match.pk if match else None):
         raise ValidationError('Another submission or relationship already holds this qualification. It cannot be reassigned here.')
     if operation!='reverse' and match and match.is_qualifying:
@@ -126,10 +132,6 @@ def _operate(s, actor, *, domain, entry_id, operation, reason, acknowledge=False
     if match is None:match=module._pending_candidate(book,s,'Explicit administrative credit review')
     before_match=dict(model.objects.filter(pk=match.pk).values().get())
     protected=_protected(s,model,match,domain)
-    award_model=BotmCompletionAward if domain=='botm' else PersonalTBRCompletionAward
-    awards={a.pk:(a.is_qualifying,a.bonus_amount_snapshot,a.effective_date,a.completion_set_fingerprint,
-                  list(a.configured_books.order_by('pk').values()))
-            for a in award_model.objects.filter(month=s.month,participant=s.participant)}
     provenance_before={r['id']:{k:v for k,v in r.items() if k!='is_active'}
         for r in ModifierProvenance.objects.filter(month=s.month,participant=s.participant).values()}
     before=_summary(s)
@@ -141,18 +143,15 @@ def _operate(s, actor, *, domain, entry_id, operation, reason, acknowledge=False
         'entry':entry_evidence(book),'submission_title':s.title,'submission_author':s.author,
         'identity_conflict_acknowledged':bool(acknowledge),'previous_decision':previous}
     match.full_clean();match.save()
-    module._finalize_submission_matches(s,[match])
+    from .completion_reconciliation import correction_scope
+    with correction_scope(s,actor,{domain}):
+        module._finalize_submission_matches(s,[match])
     after=_summary(s)
     for row in ModifierProvenance.objects.filter(pk__in=provenance_before).values():
         if {k:v for k,v in row.items() if k!='is_active'} != provenance_before[row['id']]:
             raise ValidationError('This operation would rewrite historical reward evidence. Nothing was saved.')
     if _protected(s,model,match,domain)!=protected:
         raise ValidationError('This operation would alter protected or unrelated records. Nothing was saved.')
-    for award in award_model.objects.filter(pk__in=awards):
-        current=(award.is_qualifying,award.bonus_amount_snapshot,award.effective_date,award.completion_set_fingerprint,
-                 list(award.configured_books.order_by('pk').values()))
-        if current!=awards[award.pk]:
-            raise ValidationError('This operation would change a frozen completion award. A separate historical-award review is required.')
     payload={'domain':domain,'operation':operation,'reason':reason.strip(),'before':before,'after':after,
         'before_match':before_match,'after_match':dict(model.objects.filter(pk=match.pk).values().get()),
         'identity_conflict_acknowledged':bool(acknowledge),
@@ -161,7 +160,34 @@ def _operate(s, actor, *, domain, entry_id, operation, reason, acknowledge=False
     AuditEvent.objects.create(actor=actor,group=s.month.group,action='submission.credit_'+operation,
         object_type='BookSubmission',object_id=str(s.pk),summary=json.dumps(payload,default=str,sort_keys=True))
     return {'before':before,'after':after,'before_qualifying':before_qualifying,'entry_title':book.title_snapshot,'qualifies':match.is_qualifying,
-            'bonus_change':after['bonus_pages']-before['bonus_pages']}
+            'bonus_change':after['bonus_pages']-before['bonus_pages'], 'identity_conflict':strength=='conflict'}
+
+
+def _operate_credit(s, actor, *, operation, source_entry_id=None, **values):
+    if operation != 'reassign':
+        return _operate(s, actor, operation=operation, **values)
+    domain = values.get('domain')
+    if domain not in {'botm', 'tbr'}:
+        raise ValidationError('Choose BOTM or Personal TBR.')
+    model, field = (BotmMatch, 'botm_book') if domain == 'botm' else (PersonalTBRMatch, 'personal_tbr_book')
+    current = list(model.objects.select_for_update().filter(submission=s, is_qualifying=True, status='confirmed'))
+    if len(current) != 1 or getattr(current[0], field + '_id') != source_entry_id:
+        raise ValidationError('The current qualification changed. Reopen the correction.')
+    if source_entry_id == values['entry_id']:
+        raise ValidationError('Select a different destination.')
+    before = _summary(s)
+    _operate(s, actor, domain=domain, entry_id=source_entry_id, operation='reverse', reason=values['reason'])
+    destination = model.objects.filter(submission=s, **{field + '_id': values['entry_id']}).first()
+    next_operation = 'restore' if destination and destination.status == 'rejected' and destination.method == 'manual_review' else 'assign'
+    result = _operate(s, actor, operation=next_operation, **values)
+    result.update(before=before, source_entry_id=source_entry_id, destination_entry_id=values['entry_id'],
+                  destination_operation=next_operation)
+    result['bonus_change'] = result['after']['bonus_pages'] - before['bonus_pages']
+    AuditEvent.objects.create(actor=actor, group=s.month.group, action='submission.credit_reassigned',
+        object_type='BookSubmission', object_id=str(s.pk),
+        summary=json.dumps({'domain': domain, 'source_entry_id': source_entry_id,
+            'destination_entry_id': values['entry_id'], 'reason': values['reason'], 'impact': result}, default=str))
+    return result
 
 
 @transaction.atomic
@@ -170,7 +196,7 @@ def preview_credit(*, submission, actor, **operation):
     if not can_manage_credit(actor,s):raise PermissionDenied('Administrative matching authority is required.')
     state=_state(s)
     with transaction.atomic():
-        impact=_operate(s,actor,**operation)
+        impact=_operate_credit(s,actor,**operation)
         transaction.set_rollback(True)
     token=signing.dumps({'submission':s.pk,'actor':actor.pk,'state':state,'operation':operation,'impact':impact},salt=SALT)
     return impact,token
@@ -185,16 +211,17 @@ def apply_credit(*, submission, actor, token, **operation):
     if (expected.get('submission')!=s.pk or expected.get('actor')!=actor.pk or expected.get('state')!=_state(s)
         or expected.get('operation')!=operation):
         raise ValidationError('The preview or its inputs changed. Generate a new preview.')
-    impact=_operate(s,actor,**operation)
+    impact=_operate_credit(s,actor,**operation)
     if impact!=expected['impact']:raise ValidationError('The scoring impact changed. Generate a new preview.')
     return impact
 
 
 class CreditForm(forms.Form):
-    operation=forms.ChoiceField(choices=[('assign','Assign qualification'),('reverse','Reverse qualification'),('restore','Restore rejected or reversed qualification')])
+    operation=forms.ChoiceField(choices=[('assign','Assign qualification'),('reverse','Reverse qualification'),('restore','Restore rejected or reversed qualification'),('reassign','Change qualification')])
+    source_entry=forms.IntegerField(required=False,widget=forms.HiddenInput())
     entry=forms.ModelChoiceField(queryset=BotmBook.objects.none(),label='Challenge book')
-    reason=forms.CharField(widget=forms.Textarea(attrs={'rows':2}),max_length=2000)
-    acknowledge=forms.BooleanField(required=False,label='I acknowledge that the submitted book and selection have conflicting identities')
+    reason=forms.CharField(required=False,label='Note (optional; required for an identity override)',widget=forms.Textarea(attrs={'rows':2}),max_length=2000)
+    acknowledge=forms.BooleanField(required=False,widget=forms.HiddenInput())
     preview_token=forms.CharField(required=False,widget=forms.HiddenInput())
     confirm=forms.BooleanField(required=False,label='I confirm this preview and its scoring impact')
 
@@ -203,8 +230,19 @@ class CreditForm(forms.Form):
         self.fields['entry'].queryset=(BotmBook.objects.filter(month=submission.month,is_retired=False) if domain=='botm' else
             PersonalTBRBook.objects.filter(personal_tbr__enrollment__month=submission.month,
                 personal_tbr__enrollment__participant=submission.participant,personal_tbr__confirmed_at__isnull=False))
+        if domain=='tbr':
+            from .bingo_tbr import tbr_allowed
+            query=self.fields['entry'].queryset
+            self.fields['entry'].queryset=query.filter(pk__in=[book.pk for book in query if tbr_allowed(submission,book.pk)])
+        model, field = (BotmMatch, 'botm_book') if domain == 'botm' else (PersonalTBRMatch, 'personal_tbr_book')
+        current = model.objects.filter(submission=submission, status='confirmed', is_qualifying=True).first()
+        self.initial['source_entry'] = getattr(current, field + '_id') if current else None
+        self.current_match = current
         self.fields['entry'].label_from_instance=lambda book:book.title_snapshot+' — '+book.author_snapshot
 
     def operation_data(self,domain):
-        return dict(domain=domain,entry_id=self.cleaned_data['entry'].pk,operation=self.cleaned_data['operation'],
+        values = dict(domain=domain,entry_id=self.cleaned_data['entry'].pk,operation=self.cleaned_data['operation'],
                     reason=self.cleaned_data['reason'],acknowledge=self.cleaned_data['acknowledge'])
+        if self.cleaned_data['operation'] == 'reassign':
+            values['source_entry_id'] = self.cleaned_data.get('source_entry')
+        return values

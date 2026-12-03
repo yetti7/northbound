@@ -13,7 +13,7 @@ from .models import (BookSubmission, BotmCompletionAward, BotmMatch, ChallengeMo
 from .permissions import (can_view_challenge, can_view_challenge_card_statistics, can_view_reader_scores,
     can_view_team_standings, can_view_team_books, can_manage_challenge_tbr, challenge_review_scope,
     roster_read_scope_includes, membership_for, restricted_host_team_ids)
-from .score_aggregation import challenge_score_totals, challenge_team_totals
+from .score_aggregation import challenge_score_totals, challenge_team_totals, direct_team_game_totals
 
 MODES = {'active': 'Progress Snapshot', 'completed': 'Final Wrapped', 'archived': 'Final Wrapped'}
 PERIODS = {'all': 'All recorded results', 'custom': 'Custom dates', 'month': 'Calendar month',
@@ -297,6 +297,12 @@ def build_recap(*, viewer, perspective='reader', target_id=None, group_id=None, 
                     if card['key'] != 'works':
                         combined.setdefault(card['key'], {'label': card['label'], 'value': 0})['value'] += card['value']
             base['teams'] = _standings(month, permitted, bounds)
+            direct=sum(direct_team_game_totals(month=month,team_ids=[t.pk for t in permitted],effective_from=bounds[0],effective_to=bounds[1]).values())
+            if direct:
+                for card in base['cards']:
+                    if card['key']=='total_pages':card['label']='Reader contribution points'
+                base['cards'] += [_card('team_game_points','Direct Team Game points',direct),
+                    _card('competitive_team_points','Competitive Team points',sum(t['points'] for t in base['teams']))]
             if not base['cards'] and not base['teams']:
                 continue
             if include_book_highlights and can_view_challenge_card_statistics(viewer, month):
@@ -323,6 +329,8 @@ def build_recap(*, viewer, perspective='reader', target_id=None, group_id=None, 
                 section['cards'], _ = _reading_cards(month, [m.pk for m in members], bounds, achievements=completed_results or operational)
             if team.pk in totals:
                 section['cards'].append(_card('team_points', 'Team Challenge points', totals[team.pk]))
+                direct=direct_team_game_totals(month=month,team_ids=[team.pk],effective_from=bounds[0],effective_to=bounds[1])[team.pk]
+                if direct:section['cards'] += [_card('reader_team_points','Reader contributions',totals[team.pk]-direct),_card('team_game_points','Direct Team Game points',direct)]
             if score_access:
                 current = dict(TeamAssignment.objects.filter(month=month, ended_at__isnull=True).values_list('participant_id','team_id'))
                 viewer_member = membership_for(viewer, month.group)
@@ -339,6 +347,10 @@ def build_recap(*, viewer, perspective='reader', target_id=None, group_id=None, 
                 if include_book_highlights:
                     section['books'] = _book_highlights(viewer, month, [m.pk for m in members], bounds)
                 sections.append(section)
+    if perspective=='challenge' and any(c['key']=='team_game_points' for section in sections for c in section['cards']):
+        if 'total_pages' in combined:combined['total_pages']['label']='Reader contribution points'
+        combined['team_game_points']={'label':'Direct Team Game points','value':sum(c['value'] for section in sections for c in section['cards'] if c['key']=='team_game_points')}
+        combined['competitive_team_points']={'label':'Competitive Team points','value':sum(t['points'] for section in sections for t in section['teams'])}
     summary = [_card(key, row['label'], row['value']) for key, row in combined.items()] if perspective in {'reader', 'challenge'} and len(sections) > 1 else []
     if summary and all_works:
         summary.append(_card('works', 'Verified catalog works across selected Challenges', len(all_works), 'Only trusted identities; not a universal books-read total.'))

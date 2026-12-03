@@ -353,7 +353,8 @@ class TeamDetailReportingTests(TestCase):
                     self.assertFalse(hasattr(response.context["roster"][0], "base_pages"))
                 listing = self.client.get(list_url, {"sort": "average"})
                 self.assertContains(listing, "AlphaDiscord")
-                self.assertContains(listing, "731")
+                self.assertNotContains(listing, "<th>Avg Pages</th>")
+                self.assertContains(self.client.get(detail_url), "731")
                 other = self.client.get(other_url, query)
                 if whole_challenge:
                     self.assertContains(listing, "OutsideTeamDiscord")

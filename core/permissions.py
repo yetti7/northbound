@@ -259,6 +259,14 @@ def roster_read_scope_includes(scope, team_id):
     return bool(scope and (scope[0] == "challenge" or team_id in scope[1]))
 
 
+def staff_correction_window(actor,month,*,planning=False):
+    """Lifecycle only; each domain must retain its existing role/scope predicate."""
+    return bool(actor.is_authenticated and actor.is_active and (
+        month.status in {'active','finalizing','completed'}
+        or (month.status=='archived' and actor.is_superuser)
+        or (planning and month.status in {'draft','upcoming'})))
+
+
 def challenge_history_locked(month):
     return month.status in {month.Status.COMPLETED, month.Status.ARCHIVED}
 
@@ -315,7 +323,7 @@ def can_restore_submission(user, submission):
     return (
         submission.is_removed
         and submission.participant.group_id == month.group_id
-        and month.status in {month.Status.DRAFT, month.Status.UPCOMING, month.Status.ACTIVE}
+        and staff_correction_window(user,month,planning=True)
         and _has_submission_void_authority(user, submission)
     )
 
@@ -504,7 +512,7 @@ def can_refresh_botm_metadata(user, book):
 def can_edit_submission(user, submission):
     """Correction authority; does not broaden ordinary review or Reader access."""
     if (not user.is_authenticated or not user.is_active or submission.is_removed
-            or submission.month.status not in {'active', 'finalizing'}):
+            or not staff_correction_window(user,submission.month)):
         return False
     if user.is_superuser:
         return True

@@ -1,0 +1,43 @@
+/* Scoped sizing overrides the shared operational-table max-content minimum. */
+[data-participant-management]{min-width:0;max-width:100%}
+.participant-management-tools{display:flex;align-items:flex-end;gap:.75rem;flex-wrap:wrap;margin-block:.75rem}
+.participant-management-tools label{display:grid;gap:.25rem;min-width:0;font-weight:700;flex:0 1 16rem}
+.participant-management-tools label:nth-child(2){flex-basis:13rem}
+.participant-management-tools p{margin:0 0 .6rem auto;font-size:.9rem;color:var(--muted)}
+.participant-management-tools input,.participant-management-tools select,.participant-management-table select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--text);padding:.55rem .7rem;font:inherit}
+.participant-management-tools :is(input,select):focus-visible,.participant-management-table select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.participant-save-row{display:flex;align-items:center;justify-content:flex-end;gap:.75rem;margin:.75rem 0;min-width:0}
+.participant-management-region{width:100%;max-width:100%;min-width:0}
+.participant-management-region>.participant-management-table{width:100%;min-width:0;max-width:100%;table-layout:fixed}
+.participant-management-table th:nth-child(1){width:30%}
+.participant-management-table th:nth-child(2){width:22%}
+.participant-management-table th:nth-child(3){width:18%}
+.participant-management-table th:nth-child(4){width:30%}
+.participant-management-table td,.participant-management-table th{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:.65rem .6rem;vertical-align:top}
+.participant-management-table select{width:100%;max-width:13rem;text-overflow:ellipsis}
+.participant-management-table .participant-cell{min-width:0;max-width:100%;align-items:flex-start}
+.participant-management-table .participant-cell strong{min-width:0;flex:1;overflow-wrap:anywhere}
+.participant-management-table .profile-picture{flex:none}
+.participant-management-table .planning-actions{min-width:0;max-width:100%;gap:.35rem;flex-wrap:wrap}
+.participant-management-table .button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;padding:.4rem .6rem;text-align:center}
+.participant-management-table .pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.participant-management-table tr[data-dirty]{box-shadow:inset 3px 0 var(--accent)}
+[data-participant-management] [hidden]{display:none!important}
+[data-error]{color:var(--danger,#a22)}
+.participant-impact{margin-block:1rem;min-width:0;overflow-wrap:anywhere}
+.participant-management-region .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:760px){
+ .participant-management-tools{gap:.65rem}
+ .participant-management-tools label,.participant-management-tools label:nth-child(2){flex:1 1 100%}
+ .participant-management-tools p{margin:0}
+ .participant-management-table thead{display:none}
+ .participant-management-region>.participant-management-table,.participant-management-table tbody,.participant-management-table tr,.participant-management-table td{display:block;width:auto}
+ .participant-management-table tr{border:1px solid var(--border);border-radius:var(--radius,8px);margin-block:.75rem;padding:.5rem}
+ .participant-management-table td{border:0;padding:.5rem}
+ .participant-management-table td[data-label]:not([data-label="Reader"])::before{content:attr(data-label);display:block;font-weight:700;margin-bottom:.3rem}
+ .participant-management-table select{max-width:100%}
+ .participant-management-region{overflow:visible}
+ .participant-save-row{flex-wrap:wrap}
+ .participant-save-row button{min-height:44px}
+ .participant-management-table .planning-actions{display:flex;flex-wrap:wrap}
+}

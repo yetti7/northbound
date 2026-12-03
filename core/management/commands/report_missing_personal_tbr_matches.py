@@ -61,10 +61,10 @@ class Command(BaseCommand):
                     assessed = assess_entries(submission, books, 'tbr')
                     candidates = [item[0] for item in assessed]
                     method = assessed[0][1] if len(assessed) == 1 else 'ambiguous'
-                    from core.prompt_reservations import has_bingo_selection
+                    from core.bingo_tbr import tbr_allowed
                     eligible = (month.status in {'active', 'finalizing'} and enrollment.participant.user.is_active
                         and not enrollment.awaiting_scoring_team and not submission.late_approval_evidence
-                        and not limits_automatic_credit(submission) and not has_bingo_selection(submission)
+                        and not limits_automatic_credit(submission) and tbr_allowed(submission)
                         and not is_active_floater(month, enrollment.participant_id)
                         and all(evidence != 'conflict' for _, evidence, _ in assessed))
                 if not candidates:

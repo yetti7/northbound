@@ -46,8 +46,7 @@ class ReviewQueueCardTests(TestCase):
         self.assertNotContains(page,'<h2>Immersive Reading</h2>',html=True)
         self.assertNotContains(page,'No pending reviews.')
         for text in ['Immersive Reading','350 approved base pages','88 bonus pages',claim.submission.title,'Review &amp; Scoring']:self.assertContains(page,text)
-        for decision in ['approve','reject']:
-            self.assertContains(page,self.route('immersive-action',claim.pk,decision))
+        self.assertContains(page,reverse('submission-manage',args=[claim.submission.month.group.slug,claim.submission.month_id,claim.submission_id]))
         self.assertEqual(self.client.post(self.route('immersive-action',claim.pk,'approve'),{'confirm':'on'}).status_code,302)
         self.assertEqual(ModifierProvenance.objects.filter(source_type='immersive').count(),1)
         self.client.post(self.route('immersive-action',claim.pk,'approve'),{'confirm':'on'})

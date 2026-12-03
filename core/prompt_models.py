@@ -196,7 +196,7 @@ class PromptClaim(models.Model):
             self.category=PromptCategory.objects.select_for_update().get(pk=self.category_id)
             if self.is_current and self.state in {'reserved','qualified'} and self.category.kind=='bingo' and self.submission_id:
                 from .prompt_reservations import assert_bingo_allowed
-                assert_bingo_allowed(self.submission)
+                assert_bingo_allowed(self.submission,claim=self)
             if not self.pk and not self.selection_evidence:
                 self.selection_evidence={'prompt_id':self.prompt_id,'number':self.prompt.number,'description':self.prompt.description,'revision':self.prompt.revision,'points':self.prompt.points}
             self.full_clean()
@@ -275,7 +275,6 @@ class ScavengerPhotoSubmission(models.Model):
     class Meta:
         ordering = ['-submitted_at', '-pk']
         constraints = [
-            models.CheckConstraint(condition=Q(reader_confirmed=True), name='photo_reader_attested'),
             models.CheckConstraint(condition=Q(status__in=['pending','approved','rejected','withdrawn','voided']), name='photo_valid_status'),
             models.CheckConstraint(condition=~Q(status='approved') | Q(reviewer_verified=True, reviewed_by__isnull=False, reviewed_at__isnull=False), name='photo_approval_verified'),
             models.CheckConstraint(condition=Q(status__in=['withdrawn','voided'], removed_at__isnull=False) | Q(status__in=['pending','approved','rejected'], removed_at__isnull=True), name='photo_removal_state'),
@@ -284,8 +283,6 @@ class ScavengerPhotoSubmission(models.Model):
     def clean(self):
         from .photo_validation import validate_discord_message_url
         validate_discord_message_url(self.discord_message_url)
-        if not self.reader_confirmed:
-            raise ValidationError({'reader_confirmed': 'Confirm that you posted your photo in the designated Discord channel.'})
         if not self.month_id or not self.participant_id:
             raise ValidationError('Challenge and Reader are required.')
         if self.participant.group_id != self.month.group_id:
@@ -308,7 +305,7 @@ class ScavengerPhotoSubmission(models.Model):
                     'team_id': assignment.team_id if assignment else None}
         if (any(self.acceptance_evidence.get(k) != v for k, v in expected.items())
                 or self.acceptance_evidence.get('accepted_at') != self.submitted_at.isoformat()
-                or self.acceptance_evidence.get('reader_confirmed') is not True):
+                or self.acceptance_evidence.get('reader_confirmed') is not self.reader_confirmed):
             raise ValidationError('Captured participation or Team evidence is inconsistent.')
 
     def save(self, *args, **kwargs):
@@ -318,6 +315,10 @@ class ScavengerPhotoSubmission(models.Model):
             from .models import ChallengeMonth
             self.month = ChallengeMonth.objects.select_for_update().select_related('group').get(pk=self.month_id)
             old = type(self).objects.select_for_update().filter(pk=self.pk).first() if self.pk else None
+            if (not old or self.discord_message_url != old.discord_message_url
+                or old.status=='pending' and self.status=='approved'):
+                from .photo_validation import validate_photo_evidence
+                validate_photo_evidence(self.month,self.discord_message_url)
             if old:
                 for field in ('month_id','participant_id','reader_confirmed','submitted_at','participation_period_id','accepted_team_assignment_id','acceptance_evidence'):
                     if getattr(old, field) != getattr(self, field):
@@ -350,7 +351,8 @@ class ScavengerPhotoSubmission(models.Model):
                     kwargs['update_fields'] = set(kwargs['update_fields']) | {'version'}
             elif self.status != 'pending':
                 raise ValidationError('Photo submissions must start Pending.')
-            if self.month.status not in {'active','finalizing'} or not category_available(self.month, 'scavenger'):
+            staff_actor=(getattr(self,'_photo_correction_actor',None) or getattr(self,'_photo_credit_actor',None) or getattr(self,'_photo_review_actor',None))
+            if not category_available(self.month,'scavenger',actor=staff_actor):
                 raise ValidationError('Photo activity is unavailable in this Challenge stage or category.')
             if not old or self.status == 'pending' and not link_correction:
                 _reader_eligible(self)

@@ -354,6 +354,73 @@ class DiscordReportGeneration(models.Model):
         indexes = [models.Index(fields=['cleanup_state','cleanup_after'], name='discord_cleanup_due')]
 
 
+class TeamDiscordNotification(models.Model):
+    """Team endpoint preferences only; not registered with report workers in H3A."""
+    team=models.OneToOneField('Team',on_delete=models.CASCADE,related_name='discord_notifications')
+    enabled=models.BooleanField(default=False)
+    encrypted_webhook=models.TextField(blank=True)
+    frequency=models.CharField(max_length=16,choices=DiscordReportSchedule.Frequency.choices,default='disabled')
+    times=models.JSONField(default=list,blank=True)
+    weekdays=models.JSONField(default=list,blank=True)
+    timezone_name=models.CharField(max_length=64,blank=True)
+    slots=models.PositiveSmallIntegerField(default=20)
+    include_base=models.BooleanField(default=True)
+    include_bonus=models.BooleanField(default=False)
+    include_zero=models.BooleanField(default=False)
+    delete_previous=models.BooleanField(default=True)
+    revision=models.PositiveIntegerField(default=0)
+    configured_by=models.ForeignKey(settings.AUTH_USER_MODEL,null=True,on_delete=models.SET_NULL,related_name='team_discord_configurations')
+    updated_at=models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints=[models.CheckConstraint(condition=Q(include_base=True)|Q(include_bonus=True),name='team_discord_scoring_selected'),
+            models.CheckConstraint(condition=Q(slots__in=[5,10,15,20,25]),name='team_discord_valid_slots')]
+
+
+class TeamDiscordDelivery(models.Model):
+    configuration=models.ForeignKey(TeamDiscordNotification,on_delete=models.CASCADE,related_name='deliveries')
+    request_id=models.UUIDField(unique=True)
+    action=models.CharField(max_length=24,default='test')
+    configuration_revision=models.PositiveIntegerField()
+    webhook_fingerprint=models.CharField(max_length=64,blank=True)
+    actor=models.ForeignKey(settings.AUTH_USER_MODEL,null=True,on_delete=models.SET_NULL)
+    attempted_at=models.DateTimeField(default=timezone.now)
+    outcome=models.CharField(max_length=24,default='claimed')
+    failure_category=models.CharField(max_length=32,blank=True)
+    retry_at=models.DateTimeField(null=True,blank=True)
+
+    class Meta:
+        ordering=['-attempted_at','-pk']
+
+
+class TeamDiscordGeneration(models.Model):
+    configuration=models.ForeignKey(TeamDiscordNotification,on_delete=models.CASCADE,related_name='generations')
+    delivery=models.OneToOneField(TeamDiscordDelivery,on_delete=models.CASCADE,related_name='generation')
+    webhook_fingerprint=models.CharField(max_length=64)
+    message_ids=models.JSONField(default=list,blank=True)
+    deleted_ids=models.JSONField(default=list,blank=True)
+    complete=models.BooleanField(default=False)
+    output_format=models.CharField(max_length=16,default='png')
+    superseded=models.BooleanField(default=False)
+    cleanup_state=models.CharField(max_length=16,default='none')
+    cleanup_attempts=models.PositiveSmallIntegerField(default=0)
+    cleanup_after=models.DateTimeField(null=True,blank=True)
+    cleanup_claim=models.UUIDField(null=True,blank=True)
+    cleanup_failure=models.CharField(max_length=32,blank=True)
+
+    def clean(self):
+        import re
+        if self.delivery_id and (self.delivery.configuration_id!=self.configuration_id
+            or self.delivery.webhook_fingerprint!=self.webhook_fingerprint):
+            raise ValidationError('Message tracking must belong to the same Team destination and delivery.')
+        for values in (self.message_ids,self.deleted_ids):
+            if not isinstance(values,list) or any(not isinstance(value,str) or not re.fullmatch(r'[0-9]{17,20}',value) for value in values):
+                raise ValidationError('Use only captured Discord message IDs.')
+    def save(self,*args,**kwargs):
+        self.full_clean()
+        return super().save(*args,**kwargs)
+
+
 class DiscordSchedulerHeartbeat(models.Model):
     name = models.CharField(max_length=32, primary_key=True, default="discord")
     last_seen = models.DateTimeField(default=timezone.now)
@@ -690,6 +757,8 @@ class ChallengeMonth(models.Model):
     botm_enabled = models.BooleanField(default=False)
     botm_completion_bonus_pages = models.PositiveIntegerField(default=0)
     tbr_enabled = models.BooleanField(default=False)
+    bingo_tbr_exclusive = models.BooleanField(default=True)
+    scavenger_photo_evidence_required = models.BooleanField(default=True)
     tbr_book_bonus_pages = models.PositiveIntegerField(default=0)
     tbr_completion_bonus_pages = models.PositiveIntegerField(default=0)
     announcement_mode = models.CharField(max_length=10, choices=AnnouncementMode.choices, default=AnnouncementMode.INHERIT)
@@ -1211,7 +1280,20 @@ def personal_tbr_cover_path(instance, filename):
     return f'tbr-covers/{instance.personal_tbr_id}/{uuid.uuid4().hex}.png'
 
 
+class CurrentTBRBookManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(is_retired=False)
+
+
 class PersonalTBRBook(models.Model):
+    objects = CurrentTBRBookManager()
+    all_objects = models.Manager()
+    is_retired = models.BooleanField(default=False)
+    retired_at = models.DateTimeField(null=True, blank=True)
+    retired_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="retired_tbr_entries")
+    supersedes = models.OneToOneField("self", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="replacement")
     personal_tbr = models.ForeignKey(PersonalTBR, on_delete=models.CASCADE, related_name="books")
     position = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(9)])
     catalog_book = models.ForeignKey(
@@ -1263,6 +1345,8 @@ class PersonalTBRBook(models.Model):
 
     class Meta:
         ordering = ["position", "pk"]
+        base_manager_name = "all_objects"
+        default_manager_name = "objects"
         constraints = [
             models.CheckConstraint(condition=Q(position__gte=1, position__lte=9), name="personal_tbr_position_1_to_9"),
             models.CheckConstraint(
@@ -1271,15 +1355,15 @@ class PersonalTBRBook(models.Model):
             ),
             models.CheckConstraint(condition=~Q(normalized_title=""), name="personal_tbr_title_present"),
             models.CheckConstraint(condition=~Q(normalized_author=""), name="personal_tbr_author_present"),
-            models.UniqueConstraint(fields=["personal_tbr", "position"], name="unique_personal_tbr_position"),
+            models.UniqueConstraint(fields=["personal_tbr", "position"], condition=Q(is_retired=False), name="unique_personal_tbr_position"),
             models.UniqueConstraint(
                 fields=["personal_tbr", "catalog_book"],
-                condition=Q(catalog_book__isnull=False),
+                condition=Q(catalog_book__isnull=False, is_retired=False),
                 name="unique_personal_tbr_catalog_book",
             ),
             models.UniqueConstraint(
                 fields=["personal_tbr", "normalized_title", "normalized_author"],
-                name="unique_personal_tbr_identity",
+                condition=Q(is_retired=False), name="unique_personal_tbr_identity",
             ),
         ]
 
@@ -1287,6 +1371,11 @@ class PersonalTBRBook(models.Model):
         self.normalized_title = normalize_book_identity(self.title_snapshot)
         self.normalized_author = normalize_book_identity(self.author_snapshot)
         errors = {}
+        if self.supersedes_id:
+            previous=self.supersedes
+            if (not previous.is_retired or previous.personal_tbr_id!=self.personal_tbr_id
+                    or previous.position!=self.position or previous.pk==self.pk):
+                errors['supersedes']='A replacement must retain its retired predecessor’s list and position.'
         if self.personal_tbr_id and self.personal_tbr.confirmed_at:
             errors["personal_tbr"] = "A confirmed Personal TBR cannot be changed."
         if not self.normalized_title:
@@ -1300,7 +1389,7 @@ class PersonalTBRBook(models.Model):
                 errors["catalog_edition"] = "A catalog edition requires its catalog book."
             elif self.catalog_edition.book_id != self.catalog_book_id:
                 errors["catalog_edition"] = "The catalog edition must belong to the selected catalog book."
-        if self.personal_tbr_id:
+        if self.personal_tbr_id and not self.is_retired:
             siblings = type(self).objects.filter(personal_tbr_id=self.personal_tbr_id).exclude(pk=self.pk)
             if self.catalog_book_id and siblings.filter(catalog_book_id=self.catalog_book_id).exists():
                 errors["catalog_book"] = "This catalog book is already on the Personal TBR."
@@ -1854,7 +1943,7 @@ class PersonalTBRMatch(models.Model):
     def clean(self):
         if self.is_qualifying and self.submission_id:
             from .prompt_reservations import assert_tbr_allowed
-            assert_tbr_allowed(self.submission)
+            assert_tbr_allowed(self.submission,match=self)
         errors = {}
         if self.personal_tbr_book_id and self.month_id:
             enrollment = self.personal_tbr_book.personal_tbr.enrollment
@@ -1875,8 +1964,12 @@ class PersonalTBRMatch(models.Model):
     def save(self, *args, **kwargs):
         if self.submission_id:
             BookSubmission.objects.select_for_update().get(pk=self.submission_id)
+        previous=type(self).objects.select_for_update().filter(pk=self.pk).first() if self.pk else None
         self.full_clean()
-        return super().save(*args, **kwargs)
+        result=super().save(*args, **kwargs)
+        from .bingo_tbr import record_tbr_evidence
+        record_tbr_evidence(self,previous=previous)
+        return result
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Personal TBR match history cannot be deleted.")
@@ -1892,6 +1985,7 @@ class PersonalTBRCompletionAward(models.Model):
     participant = models.ForeignKey(
         Membership, on_delete=models.PROTECT, related_name="personal_tbr_completion_awards"
     )
+    current_completion_evidence = models.JSONField(default=dict, blank=True)
     completion_set_fingerprint = models.CharField(max_length=64)
     configured_book_count = models.PositiveSmallIntegerField(default=9)
     bonus_amount_snapshot = models.PositiveIntegerField(default=0)
@@ -2466,6 +2560,8 @@ class Game(models.Model):
     ends_at = models.DateTimeField()
     advertised_bonus_pages = models.PositiveIntegerField()
     is_active = models.BooleanField(default=True)
+    hide_until_opening = models.BooleanField(default=False)
+    hide_after_closing = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -2492,10 +2588,12 @@ class Game(models.Model):
 class GameRewardApplication(models.Model):
     class TargetType(models.TextChoices):
         READER = "reader", "Reader"
-        TEAM = "team", "Team"
-        CHALLENGE = "challenge", "Challenge-wide"
+        TEAM = "team", "Team Members"
+        TEAM_DIRECT = "team_direct", "Team (direct points)"
+        CHALLENGE = "challenge", "Challenge Members"
 
     game = models.ForeignKey(Game, on_delete=models.PROTECT, related_name="reward_applications")
+    replaces = models.OneToOneField("self", null=True, blank=True, on_delete=models.PROTECT, related_name="replacement")
     amount = models.PositiveIntegerField()
     target_type = models.CharField(max_length=12, choices=TargetType.choices)
     target_participant = models.ForeignKey(
@@ -2554,7 +2652,7 @@ class GameRewardApplication(models.Model):
             models.CheckConstraint(
                 condition=(
                     Q(target_type="reader", target_participant__isnull=False, target_team__isnull=True)
-                    | Q(target_type="team", target_participant__isnull=True, target_team__isnull=False)
+                    | Q(target_type__in=["team", "team_direct"], target_participant__isnull=True, target_team__isnull=False)
                     | Q(target_type="challenge", target_participant__isnull=True, target_team__isnull=True)
                 ),
                 name="game_reward_target_coherent",
@@ -2590,7 +2688,7 @@ class GameRewardApplication(models.Model):
             and self.target_participant_id
             and not self.target_team_id
         ) or (
-            self.target_type == self.TargetType.TEAM
+            self.target_type in {self.TargetType.TEAM,self.TargetType.TEAM_DIRECT}
             and self.target_team_id
             and not self.target_participant_id
         ) or (
@@ -2604,6 +2702,9 @@ class GameRewardApplication(models.Model):
             errors["target_participant"] = "The target Reader must belong to the Game's Group."
         if self.game_id and self.target_team_id and self.target_team.month_id != self.game.month_id:
             errors["target_team"] = "The target Team must belong to the Game's Challenge."
+        if self.replaces_id and (self.replaces.game_id!=self.game_id or self.replaces.target_type!=self.target_type
+            or self.replaces.target_team_id!=self.target_team_id or self.replaces.target_participant_id!=self.target_participant_id):
+            errors["replaces"]="A correction must preserve the original Game and target."
         if self.is_voided:
             if not self.voided_by_id or not self.voided_at or not self.void_reason.strip():
                 errors["is_voided"] = "A void requires an actor, timestamp, and reason."
@@ -2614,6 +2715,33 @@ class GameRewardApplication(models.Model):
 
     def __str__(self):
         return f"{self.game_name_snapshot}: {self.target_label} (+{self.amount})"
+
+
+class TeamGameCredit(models.Model):
+    """Immutable Team-only earning receipt; activity follows its application."""
+    application=models.OneToOneField(GameRewardApplication,on_delete=models.PROTECT,related_name='team_credit')
+    team=models.ForeignKey(Team,on_delete=models.PROTECT,related_name='direct_game_credits')
+    amount=models.PositiveIntegerField()
+    effective_date=models.DateField()
+
+    class Meta:
+        constraints=[models.CheckConstraint(condition=Q(amount__gt=0),name='direct_team_game_credit_positive')]
+
+    def clean(self):
+        if self.application_id and self.team_id:
+            app=self.application
+            if (app.target_type!='team_direct' or app.target_team_id!=self.team_id
+                or app.game.month_id!=self.team.month_id or app.amount!=self.amount
+                or app.recipients.exists()):
+                raise ValidationError('Direct Team receipt must match its application, Team and amount without Reader credit.')
+        if self.pk:
+            old=type(self).objects.get(pk=self.pk)
+            if any(getattr(old,f.attname)!=getattr(self,f.attname) for f in self._meta.concrete_fields):
+                raise ValidationError('Preserve the original Team credit receipt; correct its award instead.')
+
+    def save(self,*args,**kwargs):
+        self.full_clean()
+        return super().save(*args,**kwargs)
 
 
 class GameRewardRecipient(models.Model):
@@ -2644,7 +2772,14 @@ class GameRewardRecipient(models.Model):
             ),
         ]
 
+    def save(self,*args,**kwargs):
+        if self.application_id and self.application.target_type=='team_direct':
+            raise ValidationError('Direct Team awards cannot create Reader recipients.')
+        return super().save(*args,**kwargs)
+
     def clean(self):
+        if self.application_id and self.application.target_type=='team_direct':
+            raise ValidationError('Direct Team awards cannot create Reader recipients.')
         if self.application_id and self.participant_id:
             if self.participant.group_id != self.application.game.month.group_id:
                 raise ValidationError({"participant": "The reward recipient must belong to the Game's Group."})
@@ -2666,6 +2801,17 @@ class GameRewardRecipient(models.Model):
 
 
 AUDIT_ACTION_LABELS = {
+    'team.discord_configured':'Team Discord settings updated',
+    'game.reward_restored':'Game award restored',
+    'game.reward_corrected':'Game award corrected',
+    'qualification.tbr_evidence':'Personal TBR qualification evidence recorded',
+    'completion.earned':'Completion bonus earned',
+    'completion.revoked':'Completion bonus revoked',
+    'completion.restored':'Completion bonus restored',
+    'submission.correction_requested':'Correction requested',
+    'submission.correction_approved':'Correction approved',
+    'submission.correction_rejected':'Correction request rejected',
+    'submission.correction_withdrawn':'Correction request withdrawn',
     "platform.root_login": "Platform Owner Signed In",
     "platform.initial_owner_created": "Initial Platform Owner Created",
     "platform.owner_invitation_created": "Platform Owner Invitation Created",
@@ -2946,3 +3092,58 @@ class ReaderRejectionNotice(models.Model):
         constraints=[models.UniqueConstraint(fields=['event','category','target_key'],name='unique_reader_rejection_event')]
         indexes=[models.Index(fields=['reader','acknowledged_at','resolved_at'],name='reader_rejection_outstanding')]
         ordering=['-rejected_at','-pk']
+
+
+class ReaderCorrectionRequest(models.Model):
+    class Domain(models.TextChoices):
+        PAGES='pages','Recorded Pages'
+        DATE='date','Completion date'
+        THEME='theme','Theme'
+        IMMERSIVE='immersive','Immersive Reading'
+        BOTM='botm','Book of the Month'
+        TBR='tbr','Personal TBR'
+        BINGO='bingo','Bingo book prompt'
+        SCAVENGER='scavenger','Scavenger Hunt book prompt'
+    class Status(models.TextChoices):
+        PENDING='pending','Awaiting review'
+        APPROVED='approved','Approved'
+        REJECTED='rejected','Rejected'
+        WITHDRAWN='withdrawn','Withdrawn'
+    submission=models.ForeignKey(BookSubmission,on_delete=models.PROTECT,related_name='correction_requests')
+    requested_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name='book_correction_requests')
+    domain=models.CharField(max_length=12,choices=Domain.choices)
+    proposed=models.JSONField()
+    original=models.JSONField()
+    baseline=models.CharField(max_length=64)
+    requested_at=models.DateTimeField(default=timezone.now,editable=False)
+    status=models.CharField(max_length=12,choices=Status.choices,default=Status.PENDING)
+    reviewed_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,null=True,blank=True,related_name='book_correction_decisions')
+    reviewed_at=models.DateTimeField(null=True,blank=True)
+    decision_note=models.TextField(blank=True)
+    decision_history=models.JSONField(default=list,blank=True)
+    class Meta:
+        ordering=['requested_at','pk']
+        constraints=[
+            models.UniqueConstraint(fields=['submission','domain'],condition=Q(status='pending'),name='one_pending_book_correction'),
+            models.CheckConstraint(condition=Q(domain__in=['pages','date','theme','immersive','botm','tbr','bingo','scavenger']),name='valid_book_correction_domain'),
+            models.CheckConstraint(condition=Q(status='pending',reviewed_by__isnull=True,reviewed_at__isnull=True)|Q(status__in=['approved','rejected','withdrawn'],reviewed_by__isnull=False,reviewed_at__isnull=False),name='valid_book_correction_decision'),
+        ]
+    def clean(self):
+        if self.submission_id and self.requested_by_id and self.submission.participant.user_id!=self.requested_by_id:
+            raise ValidationError('The requesting Reader must own this book.')
+        if self._state.adding and self.status!='pending':
+            raise ValidationError('New correction requests must await review.')
+
+    def save(self,*args,**kwargs):
+        if self.pk:
+            old=type(self).objects.get(pk=self.pk)
+            if any(getattr(old,key)!=getattr(self,key) for key in ('submission_id','requested_by_id','domain','proposed','original','baseline','requested_at')):
+                raise ValidationError('Requested changes and original evidence must be retained.')
+            if old.status!='pending' or self.status=='pending':
+                raise ValidationError('Decided requests cannot be changed. Submit a new request.')
+            if self.decision_history[:-1]!=old.decision_history:
+                raise ValidationError('Correction decision history must be retained.')
+        self.full_clean()
+        return super().save(*args,**kwargs)
+    def delete(self,*args,**kwargs):
+        raise ValidationError('Correction request history must be retained.')

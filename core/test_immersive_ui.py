@@ -100,7 +100,7 @@ class ImmersiveInterfaceTests(TestCase):
 
     def test_withdraw_confirmation_post_csrf_and_resubmission(self):
         self.enable();claim=self.request();url=self.route('immersive-action',claim.pk,'withdraw')
-        self.assertContains(self.client.get(url),'Confirm Withdraw')
+        self.assertContains(self.client.get(url),'>Withdraw</button>')
         claim.refresh_from_db();self.assertEqual(claim.status,'pending')
         self.client.post(url,{})
         claim.refresh_from_db();self.assertEqual(claim.status,'pending')
@@ -118,7 +118,7 @@ class ImmersiveInterfaceTests(TestCase):
         self.assertEqual(list(queue.context['immersive_requests'].values_list('pk',flat=True)),[claim.pk])
         self.assertContains(queue,'175 bonus pages')
         url=self.route('immersive-action',claim.pk,'approve')
-        self.assertContains(self.client.get(url),'Confirm Approve')
+        self.assertContains(self.client.get(url),'>Approve</button>')
         for _ in range(2):self.assertEqual(self.client.post(url,{'confirm':'on'}).status_code,302)
         self.assertEqual(ModifierProvenance.objects.filter(source_type='immersive').count(),1)
         self.assertEqual(self.source(claim).amount,175)
@@ -158,7 +158,8 @@ class ImmersiveInterfaceTests(TestCase):
         self.client.force_login(self.host)
         self.assertContains(self.client.get(url),'preserves its approval history')
         self.client.post(url,{'reason':'Incorrect'})
-        self.assertTrue(self.source(claim).is_active)
+        self.assertFalse(self.source(claim).is_active)
+        before=self.source(claim).pk
         self.assertEqual(self.client.post(url,{'confirm':'on','reason':'Incorrect'}).status_code,302)
         self.assertFalse(self.source(claim).is_active)
         self.assertContains(self.client.get(self.route('submission-immersive',claim.submission_id)),'Revoked')

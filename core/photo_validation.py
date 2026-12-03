@@ -20,3 +20,10 @@ def validate_discord_message_url(value):
         valid = False
     if not valid:
         raise ValidationError({'discord_message_url': 'Use an HTTPS Discord message link, or leave this field blank.'})
+
+
+def validate_photo_evidence(month, value):
+    """Apply current Challenge policy at submission/review/correction boundaries."""
+    validate_discord_message_url(value)
+    if month.scavenger_photo_evidence_required and not value:
+        raise ValidationError({'discord_message_url':'Add a Discord message link for this Challenge.'})

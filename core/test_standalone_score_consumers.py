@@ -161,7 +161,8 @@ class StandaloneScoreConsumerTests(TestCase):
             "pk": self.submission.pk,
         }))
         # Workspace scoring is saved submission-specific credit, excluding standalone awards.
-        self.assertContains(review, "<p>100 approved base pages + 20 bonus pages = 120 scored pages</p>", html=True)
+        self.assertContains(review, '20 bonus · 120 scored')
+        self.assertContains(review,'Approved Pages <strong>100</strong>')
 
     def test_historical_planning_remains_base_only(self):
         historical = ChallengeMonth.objects.create(

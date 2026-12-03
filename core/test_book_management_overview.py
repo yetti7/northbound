@@ -29,7 +29,7 @@ class BookManagementOverviewTests(TransactionTestCase):
                 self.assertContains(response,'Open Review and Scoring')
                 self.assertContains(response,'Exceptional credit corrections')
                 self.assertContains(response,'href="https://books.example.com/reference"')
-                self.assertNotContains(response,'name="reference_url"')
+                self.assertContains(response,'name="reference_url"')
                 self.assertEqual(response.context['workspace']['edit_post_url'],reverse('submission-editor',args=['hotfix',self.month.pk,book.pk]))
         self.assertEqual((list(BookSubmission.objects.values()),list(ModifierProvenance.objects.values())),before)
         TeamAssignment.objects.filter(participant=self.reader,month=self.month).update(ended_at=timezone.now())
@@ -38,7 +38,7 @@ class BookManagementOverviewTests(TransactionTestCase):
     def test_pending_books_omit_exceptional_credit_and_disabled_features(self):
         book=self.submission(status='pending');self.client.force_login(self.actor())
         response=self.edit(book)
-        self.assertContains(response,'Save Pending Changes')
+        self.assertContains(response,'Save Changes')
         self.assertNotContains(response,'Exceptional credit corrections')
         self.assertNotContains(response,'<h3>Bingo</h3>',html=True)
         self.assertNotContains(response,'<h3>Scavenger Hunt</h3>',html=True)
@@ -79,4 +79,6 @@ class BookManagementOverviewTests(TransactionTestCase):
     def test_lifecycle_restrictions_remain_enforced(self):
         book=self.submission();self.client.force_login(self.actor())
         type(self.month).objects.filter(pk=self.month.pk).update(status='completed')
+        self.assertEqual(self.edit(book).status_code,200)
+        type(self.month).objects.filter(pk=self.month.pk).update(status='archived')
         self.assertEqual(self.edit(book).status_code,403)

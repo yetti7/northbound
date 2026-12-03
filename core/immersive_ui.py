@@ -15,7 +15,7 @@ from .permissions import can_manage_months, can_operate_challenge, can_review_su
 
 
 class ActionForm(forms.Form):
-    reason = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 3}))
+    reason = forms.CharField(required=False, label='Note (optional)', widget=forms.Textarea(attrs={'rows': 3}))
     confirm = forms.BooleanField(label='I confirm this action')
 
 
@@ -102,7 +102,9 @@ def action_view(request, group_slug, month_pk, pk, operation):
     if not allowed:return HttpResponseForbidden('This action is not available within your current review scope or request state.')
     if request.method not in {'GET','POST'}:return HttpResponseNotAllowed(['GET','POST'])
     form=ActionForm(request.POST if request.method=='POST' else None)
-    if operation in {'reject','revoke'}:form.fields['reason'].required=True
+    if operation=='reject':form.fields['reason'].required=True
+    if operation in {'approve','reject'} or operation!='withdraw' and submission.month.status in {'active','finalizing'}:
+        form.fields.pop('confirm')
     if operation=='reject':form.fields['reason'].label='Reason for rejecting this Immersive Reading request'
     if request.method=='POST' and form.is_valid():
         try:
@@ -112,7 +114,11 @@ def action_view(request, group_slug, month_pk, pk, operation):
         except (ValidationError,DatabaseError):form.add_error(None,'The action could not be completed. Reload to check the latest request and book state before retrying.')
         else:
             messages.success(request,{'approve':'Immersive award approved.','reject':'Immersive request rejected.','withdraw':'Immersive request withdrawn.','revoke':'Immersive award revoked.'}[operation])
-            from .submission_workspace import can_enter, section_url
+            from .submission_workspace import can_enter, section_url, audit_return_url
+            from .navigation_context import unpack
+            origin = unpack(request, request.GET.get('nav', ''))
+            if origin and origin['name'] == 'review-queue':
+                return redirect(audit_return_url(request, submission))
             if can_enter(request.user,submission):
                 return redirect(section_url(request,submission,'qualifications'))
             return redirect('submission-immersive',group_slug=group_slug,month_pk=month_pk,pk=submission.pk)

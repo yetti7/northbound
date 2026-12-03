@@ -25,7 +25,7 @@ def prompt_settings(request,group_slug,month_pk,kind):
     token=configuration_token(month,kind,request.user)
     action=request.POST.get('action')
     config_form=CategoryConfigurationForm(request.POST if request.method=='POST' and action=='category' else None,
-        prefix='category',initial={'enabled':category.enabled if category else False,'completion_bonus':category.completion_bonus if category else 0,'exclude_automation':automation_excluded(month),'version':token})
+        prefix='category',kind=kind,month=month,initial={'enabled':category.enabled if category else False,'completion_bonus':category.completion_bonus if category else 0,'exclude_automation':automation_excluded(month),'version':token})
     prompt_form=PromptDefinitionForm(request.POST if request.method=='POST' and action=='prompt' else None,
         prefix='prompt',initial={**({f:getattr(prompt,f) for f in ('number','description','points','is_active','submission_type')} if prompt else {'is_active':True,'submission_type':'book'}),'version':token})
     if prompt and category.structure_locked:

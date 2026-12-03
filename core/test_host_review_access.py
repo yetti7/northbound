@@ -82,7 +82,7 @@ class HostQualificationSelfReviewTests(TestCase):
             p=self.prompt(kind=kind);self.settings(kind=kind,enabled=True)
             replace_selections(submission=book,actor=actor,selections={kind:p.pk});review_prompts(book,actor,{kind:'qualified'})
         p=photo_prompt
-        photo=create_photo_submission(month_id=self.month.pk,actor=actor,prompt_id=p.pk,reader_confirmed=True)
+        photo=create_photo_submission(month_id=self.month.pk,actor=actor,prompt_id=p.pk,reader_confirmed=True,discord_message_url='https://discord.com/channels/1/2/3')
         review_photo_submission(photo_id=photo.pk,actor=actor,decision='approved',reviewer_verified=True,version=photo_review_version(photo,actor))
         from .immersive import can_review_immersive
         leader_book=BookSubmission.objects.create(month=self.month,participant=self.members['leader'],title='Leader',author='A',book_format='ebook',completed_on=date(2027,1,3),submitted_pages=100)
@@ -94,12 +94,13 @@ class HostQualificationSelfReviewTests(TestCase):
 
 class HostAccessMigrationTests(TransactionTestCase):
     def test_existing_null_new_restricted(self):
-        executor=MigrationExecutor(connection);executor.migrate([('core','0088_scheduled_report_cleanup')])
+        executor=MigrationExecutor(connection);leaves=executor.loader.graph.leaf_nodes();executor.migrate([('core','0088_scheduled_report_cleanup')])
         try:
             apps=executor.loader.project_state([('core','0088_scheduled_report_cleanup')]).apps
             group=apps.get_model('core','ReadingGroup').objects.create(name='Legacy',slug='legacy-host')
             month=apps.get_model('core','ChallengeMonth').objects.create(group=group,name='Existing')
             executor=MigrationExecutor(connection);executor.migrate([('core','0089_host_review_access')])
-            self.assertIsNone(ChallengeMonth.objects.get(pk=month.pk).host_review_access)
-            self.assertEqual(ChallengeMonth.objects.create(group_id=group.pk,name='New').host_review_access,'restricted')
-        finally:MigrationExecutor(connection).migrate([('core','0090_reader_rejection_notices')])
+            historical=executor.loader.project_state([('core','0089_host_review_access')]).apps.get_model('core','ChallengeMonth')
+            self.assertIsNone(historical.objects.get(pk=month.pk).host_review_access)
+            self.assertEqual(historical.objects.create(group_id=group.pk,name='New').host_review_access,'restricted')
+        finally:MigrationExecutor(connection).migrate(leaves)

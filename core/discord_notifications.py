@@ -1,6 +1,7 @@
 """Private Group digest configuration, queue counts, and bounded hourly delivery."""
 import json
 import logging
+import uuid
 import re
 from datetime import timedelta, timezone as datetime_timezone
 from urllib.error import HTTPError, URLError
@@ -233,18 +234,31 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 @sensitive_variables()
-def send_webhook(url, payload, *, detailed=False, retryable=False, capture_message=False):
+def send_webhook(url, payload, *, detailed=False, retryable=False, capture_message=False, delivery_guard=None, attachment=None):
     """Return safe status/cooldown and optionally a validated scheduled-message ID."""
     def result(status, cooldown=0, message_id=None):
         return (status, cooldown, message_id) if capture_message else (status, cooldown)
     try:
         validate_webhook(url)
-        request = Request(url + ('?wait=true' if capture_message else ''), data=json.dumps(payload).encode(),
-            headers={'Content-Type': 'application/json', 'User-Agent': 'Northbound review digest'}, method='POST')
+        body = json.dumps(payload).encode()
+        content_type = 'application/json'
+        if attachment is not None:
+            if not isinstance(attachment, bytes) or len(attachment) > 8388608 or not attachment.startswith(bytes.fromhex('89504e470d0a1a0a')):
+                return result('invalid_attachment')
+            boundary = 'northbound-' + uuid.uuid4().hex
+            body = (('--' + boundary + '\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n').encode() + body +
+                ('\r\n--' + boundary + '\r\nContent-Disposition: form-data; name="files[0]"; filename="reader-rumble.png"\r\nContent-Type: image/png\r\n\r\n').encode() + attachment +
+                ('\r\n--' + boundary + '--\r\n').encode())
+            content_type = 'multipart/form-data; boundary=' + boundary
+        request = Request(url + ('?wait=true' if capture_message else ''), data=body,
+            headers={'Content-Type': content_type, 'User-Agent': 'Northbound review digest'}, method='POST')
         # Re-read for every POST, including generic tests and multipart pages.
         policy = delivery_policy()
         if not policy.allowed:
             return result(policy.blocking_reason if detailed else 'disabled')
+        if delivery_guard is not None:
+            reason=delivery_guard()
+            if reason:return result(reason if detailed else 'disabled')
         with build_opener(NoRedirect()).open(request, timeout=10) as response:
             if not 200 <= response.status < 300:
                 return result('rejected' if detailed else 'failed')

@@ -380,6 +380,8 @@ def process_due_reports(*, now=None, daemon=False):
     for pk in DiscordReportSchedule.objects.exclude(frequency='disabled').values_list('pk',flat=True):
         try:result.append((pk,deliver_scheduled_report(pk,now=now)))
         except Exception:result.append((pk,'configuration_error'))
+    from .team_discord_delivery import process_due_team_reports
+    result.extend(process_due_team_reports(now=now))
     return result
 
 

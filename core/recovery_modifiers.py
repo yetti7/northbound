@@ -573,6 +573,13 @@ def recover_game_application(*, application, mode, recovery_request, fail_after_
 
     def mutation():
         locked = GameRewardApplication.objects.select_for_update().select_related("game__month__group").get(pk=application.pk)
+        if locked.target_type=='team_direct':
+            from .game_reward_changes import receipt,transition_locked
+            receipt(locked)
+            before={'is_voided':locked.is_voided,'amount':locked.amount,'team_id':locked.target_team_id}
+            if mode!='repair':transition_locked(locked,recovery_request.actor,mode,recovery_request.reason)
+            return {'before':before,'is_voided':locked.is_voided,'amount':locked.amount,
+                'team_credit_id':locked.team_credit.pk,'team_id':locked.team_credit.team_id}
         recipients = list(GameRewardRecipient.objects.select_for_update().select_related("participant", "provenance").filter(application=locked).order_by("pk"))
         if not recipients:
             raise ValidationError("The frozen Game reward has no recipients to recover.")
@@ -614,14 +621,7 @@ def recreate_game_application(*, application, amount, recovery_request):
         locked = GameRewardApplication.objects.select_for_update().select_related("game__month__group", "target_participant", "target_team").get(pk=application.pk)
         if not locked.is_voided:
             raise ValidationError("Void the incorrect Game reward before creating its replacement.")
-        replacement, created = apply_game_reward(
-            game=locked.game, actor=recovery_request.actor,
-            target_type=locked.target_type, target_participant=locked.target_participant,
-            target_team=locked.target_team, amount=amount,
-            reason=f"Replacement for voided Game reward {locked.pk}: {recovery_request.reason}",
-            idempotency_key=uuid4(),
-        )
-        if not created:
-            raise ValidationError("A replacement Game reward was not created.")
+        from .game_reward_changes import correct_locked
+        replacement=correct_locked(locked,recovery_request.actor,amount,recovery_request.reason,uuid4(),from_voided=True)
         return {"voided_application_id": locked.pk, "replacement_application_id": replacement.pk, "replacement_amount": replacement.amount}
     return execute_recovery_operation(recovery_request, mutation)

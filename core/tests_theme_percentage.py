@@ -211,10 +211,10 @@ class PercentageThemeTests(TestCase):
         self.assertContains(self.client.get(reverse('theme-list',kwargs={'group_slug':self.group.slug,'month_pk':self.month.pk})),'25% of Approved Pages')
         c=ThemeClaim.objects.create(theme=t,submission=self.submission)
         self.review(400,decisions={c.pk:'approved'})
-        self.assertContains(self.client.get(reverse('submission-review',kwargs={'group_slug':self.group.slug,'month_pk':self.month.pk,'pk':self.submission.pk})),'25% (+100 pages)')
+        self.assertContains(self.client.get(reverse('submission-review',kwargs={'group_slug':self.group.slug,'month_pk':self.month.pk,'pk':self.submission.pk})),'Approved · +100')
         self.month.transition_to('finalizing');self.month.transition_to('completed')
         response=self.client.get(reverse('submission-review',kwargs={'group_slug':self.group.slug,'month_pk':self.month.pk,'pk':self.submission.pk}))
-        self.assertEqual(response.status_code,302)
+        self.assertEqual(response.status_code,200)
         ordinary=get_user_model().objects.create_user('percentage-member')
         Membership.objects.create(group=self.group,user=ordinary,display_name='Member',role='owner')
         self.client.force_login(ordinary)
@@ -300,7 +300,7 @@ class PercentageThemeTests(TestCase):
             'claims-MIN_NUM_FORMS': 0, 'claims-MAX_NUM_FORMS': 1000,
             'claims-0-id': c.pk, 'claims-0-submission': self.submission.pk,
             'claims-0-status': 'approved'})
-        self.assertContains(response, "signed Edit Book correction preview")
+        self.assertContains(response, "Book Audit")
         c.refresh_from_db(); self.submission.refresh_from_db()
         self.assertEqual((c.award_basis_pages, c.award_bonus_pages,
                           self.submission.final_scored_pages), (400, 100, 500))

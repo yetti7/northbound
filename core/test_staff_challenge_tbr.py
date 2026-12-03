@@ -26,6 +26,10 @@ from .reader_hardcover import ReaderHardcoverUnavailable
 
 class StaffChallengeTbrTests(TestCase):
     def setUp(self):
+        from unittest.mock import patch
+        from datetime import datetime, timezone as utc
+        clock=patch('django.utils.timezone.now',return_value=datetime(2026,8,1,tzinfo=utc.utc))
+        clock.start();self.addCleanup(clock.stop)
         self.group = ReadingGroup.objects.create(name="Staff TBR", slug="staff-tbr")
         self.staff_user = get_user_model().objects.create_user("staff")
         self.reader_user = get_user_model().objects.create_user("reader")
@@ -118,7 +122,7 @@ class StaffChallengeTbrTests(TestCase):
         self.assertFalse(HardcoverSyncOutbox.objects.exists())
         self.assertFalse(self.enrollment.signup_answers.exists())
         self.assertNotContains(self.client.get(self.url), 'value="complete"')
-        self.assertContains(self.client.get(self.url), "Staff-assisted")
+        self.assertContains(self.client.get(self.url), "Manage TBR")
         self.assertEqual(AuditEvent.objects.filter(action="challenge_tbr.staff_updated").count(), 2)
 
     def test_completion_validation_and_duplicates(self):
@@ -130,14 +134,19 @@ class StaffChallengeTbrTests(TestCase):
         self.assertFalse(PersonalTBR.objects.exists())
 
     def test_corrections_after_reader_lock_and_reordering_unmatched_books(self):
+        type(self.month).objects.filter(pk=self.month.pk).update(status='upcoming')
+        self.month.refresh_from_db()
         tbr = replace_draft_personal_tbr(enrollment=self.enrollment, books=self.books(3))
         confirm_personal_tbr(enrollment=self.enrollment)
         tbr.refresh_from_db(); locked_at = tbr.confirmed_at
         changed = self.books(3); changed[0]["title_snapshot"] = "Corrected"
         changed[1]["title_snapshot"], changed[2]["title_snapshot"] = "Book 3", "Book 2"
+        type(self.month).objects.filter(pk=self.month.pk).update(status='active')
+        self.month.refresh_from_db()
         self.save(changed)
         tbr.refresh_from_db(); self.assertEqual(tbr.confirmed_at, locked_at)
         self.assertEqual(list(tbr.books.values_list("title_snapshot", flat=True)), ["Corrected", "Book 3", "Book 2"])
+        # Active remains locked to Readers even though authorized staff can correct it.
         with self.assertRaises(ValidationError):
             replace_draft_personal_tbr(enrollment=self.enrollment, books=[])
 
@@ -162,7 +171,9 @@ class StaffChallengeTbrTests(TestCase):
 
     def test_stale_editor_cannot_overwrite(self):
         tbr = self.save(self.books(1)); old_version = staff_tbr_version(tbr)
-        self.save(self.books(2))
+        from datetime import timedelta
+        with patch("django.utils.timezone.now",return_value=timezone.now()+timedelta(seconds=1)):
+            self.save(self.books(2))
         with self.assertRaisesMessage(ValidationError, "Reload"):
             save_staff_challenge_tbr(enrollment=self.enrollment, actor=self.staff_user,
                                      books=[], version=old_version)
@@ -188,12 +199,12 @@ class StaffChallengeTbrTests(TestCase):
         self.assertFalse(HardcoverSyncOutbox.objects.exists())
 
     def test_manual_fallback(self):
-        self.assertContains(self.client.get(self.url), "Use the Title and Author")
+        self.assertContains(self.client.get(self.url), "Add Book")
         self.assertEqual(self.client.post(self.catalog_url, {"action": "search", "query": "Book"}).status_code, 503)
         self.assertEqual(self.client.post(self.url, self.payload(self.books(1))).status_code, 302)
 
     def test_management_actions_on_list_and_profile(self):
-        self.assertContains(self.client.get(reverse("month-participant-list", args=[self.group.slug, self.month.pk])), "Manage TBR")
+        self.assertNotContains(self.client.get(reverse("month-participant-list", args=[self.group.slug, self.month.pk])), "Manage TBR")
         self.assertContains(self.client.get(reverse("challenge-participant-detail", args=[self.group.slug, self.month.pk, self.reader.pk])), "Manage TBR")
         self.client.force_login(self.reader_user)
         self.assertNotContains(self.client.get(reverse("challenge-participant-detail", args=[self.group.slug, self.month.pk, self.reader.pk])), "Manage TBR")
@@ -264,7 +275,7 @@ class StaffChallengeTbrTests(TestCase):
         book = tbr.books.first()
         before = PersonalTBRBook.objects.values().get(pk=book.pk)
         url = self.edit_url(book)
-        self.assertContains(self.client.get(self.url), url)
+        self.assertContains(self.client.get(self.url), reverse('staff-tbr-entry',args=[self.group.slug,self.month.pk,self.reader.pk,book.pk,'edit']))
         self.assertContains(self.client.get(url), 'value="Book 1"')
         submission = BookSubmission.objects.create(
             month=self.month, participant=self.reader, title="Correct title", author="Correct author",
@@ -290,7 +301,7 @@ class StaffChallengeTbrTests(TestCase):
         self.assertEqual(events.count(), 2)
         self.assertEqual(events.first().actor, self.staff_user)
         self.assertEqual(events.first().group, self.group)
-        self.assertIn('"author": "Correct author"', events.first().summary)
+        self.assertIn('"author": "Correct author"', events.order_by('-pk').first().summary)
 
     def test_history_acquired_after_opening_form_blocks_edit(self):
         tbr = self.save(self.books(), complete=True)

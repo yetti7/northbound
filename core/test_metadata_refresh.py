@@ -219,7 +219,7 @@ class MetadataRefreshTests(TransactionTestCase):
         selection=self.prepare()
         self.client.force_login(self.reader.user)
         page=self.client.get(reverse('personal-tbr-detail',args=['hotfix',self.month.pk]))
-        self.assertContains(page,'Refresh Metadata',count=1)
+        self.assertContains(page,'class="metadata-refresh-action"',count=1)
         self.assertContains(page,'data-book-cover')
         url=reverse('tbr-metadata-refresh',args=['hotfix',self.month.pk,selection.pk])
         self.assertEqual(self.client.get(url).status_code,405)
@@ -275,7 +275,7 @@ class MetadataRefreshTests(TransactionTestCase):
         credentials.assert_not_called()
         approved=self.submission(status='approved');synchronize_submission(approved)
         response=self.client.get(reverse('personal-tbr-detail',args=['hotfix',self.month.pk]))
-        self.assertContains(response,'Cover artwork only while completed or awaiting review.')
+        self.assertContains(response,'Refresh cover')
         self.assertContains(response,'book-completion-overlay')
         # An outsider Group Owner has no authority in this Group.
         from .models import ReadingGroup

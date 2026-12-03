@@ -565,3 +565,15 @@ html[data-theme="light"] .button.recovery{background:#9d2940;border-color:#9d294
 
 /* Manage Submission timeline: keep full timestamps readable on narrow screens. */
 @media(max-width:600px){.submission-manage .submission-timeline .details{grid-template-columns:minmax(0,1fr);gap:4px}.submission-manage .submission-timeline .details dd+dt{margin-top:8px}}
+
+/* Keep participant book actions in view on narrow screens. */
+@media(max-width:640px){
+  table.participant-submissions{display:block;min-width:0;width:100%}
+  .participant-submissions > thead{display:none}
+  .participant-submissions > tbody{display:block}
+  .participant-submissions > tbody > tr{display:block;border:1px solid var(--border);border-radius:12px;margin-bottom:1rem;padding:.65rem;min-width:0}
+  .participant-submissions > tbody > tr > td,
+  .participant-submissions > tbody > tr > td:first-child{display:block;position:static;min-width:0;max-width:none;width:auto;white-space:normal;overflow-wrap:anywhere;box-shadow:none;border:0;padding:.35rem}
+  .participant-submissions > tbody > tr > td::before{content:attr(data-label);display:block;font-size:.8rem;color:var(--muted);margin-bottom:.2rem}
+  .participant-submissions > tbody > tr > td:last-child a{display:inline-block;white-space:normal;margin:.2rem .25rem .2rem 0}
+}

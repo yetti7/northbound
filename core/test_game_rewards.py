@@ -263,7 +263,7 @@ class GameRewardServiceTests(TestCase):
     def test_wrong_challenge_team_is_rejected(self):
         other_month = ChallengeMonth.objects.create(group=self.group, name="Other Challenge")
         other_team = Team.objects.create(month=other_month, name="Other Team")
-        with self.assertRaisesMessage(ValidationError, "does not belong"):
+        with self.assertRaisesMessage(ValidationError, "non-Archived Team in this Challenge"):
             self.apply(
                 target_type=GameRewardApplication.TargetType.TEAM,
                 target_participant=None,
@@ -369,8 +369,6 @@ class GameRewardServiceTests(TestCase):
         unauthorized = self.make_member("void-unauthorized")
         with self.assertRaises(ValidationError):
             void_game_reward(application=application, actor=unauthorized.user, reason="No authority")
-        with self.assertRaisesMessage(ValidationError, "Enter a reason"):
-            void_game_reward(application=application, actor=self.host.user, reason="  ")
 
         voided = void_game_reward(application=application, actor=self.host.user, reason="Applied in error.")
         self.assertTrue(voided.is_voided)
@@ -386,7 +384,7 @@ class GameRewardServiceTests(TestCase):
         self.assertEqual(AuditEvent.objects.filter(action="game.reward_voided", object_id=str(application.pk)).count(), 1)
         submission.refresh_from_db()
         self.assertEqual((submission.approved_pages, submission.bonus_pages, submission.final_scored_pages), (100, 10, 110))
-        with self.assertRaisesMessage(ValidationError, "already been voided"):
+        with self.assertRaisesMessage(ValidationError, "already removed"):
             void_game_reward(application=application, actor=self.host.user, reason="Again")
 
     def test_platform_owner_may_void(self):

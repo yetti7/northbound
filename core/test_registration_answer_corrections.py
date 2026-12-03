@@ -196,7 +196,7 @@ class RegistrationAnswerCorrectionTests(TestCase):
         roster = reverse("month-participant-list", args=[self.group.slug, self.month.pk])
         self.assertContains(self.client.get(roster), self.detail_url(self.enrollment))
         self.client.force_login(self.reader_user)
-        self.assertNotContains(self.client.get(roster), "Correct Registration Answers")
+        self.assertNotContains(self.client.get(roster), "Correct Registration")
         self.client.force_login(self.host_user)
         MonthEnrollment.objects.create(month=self.month, participant=self.host)
         other_team = Team.objects.create(month=self.month, name="Other correction team")

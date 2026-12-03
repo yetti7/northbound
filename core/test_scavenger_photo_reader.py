@@ -44,8 +44,8 @@ class PhotoReaderTests(TestCase):
             self.assertContains(response,'Photo');self.assertContains(response,self.url('photo-create'))
         response=self.client.get(self.url('photo-create'))
         self.assertContains(response,'Submission Type');self.assertContains(response,'Book')
-        self.assertContains(response,'Required confirmation')
-        self.assertContains(response,'I have posted my photo in the designated Discord channel.')
+        self.assertNotContains(response,'Required confirmation')
+        self.assertNotContains(response,'name="reader_confirmed"')
         self.assertContains(response,'Submit Photo')
         options=list(response.context['form'].fields['prompt'].queryset)
         self.assertEqual(options,[self.photo_prompt,self.second]);self.assertNotIn(self.book_prompt,options)
@@ -62,8 +62,8 @@ class PhotoReaderTests(TestCase):
         self.assertEqual(self.protected(),before);self.assertFalse(ModifierProvenance.objects.exists())
         self.assertFalse(PromptCompletion.objects.exists())
 
-    def test_confirmation_missing_invalid_link_and_forged_ownership(self):
-        for payload in [self.payload(reader_confirmed=''),self.payload(discord_message_url='https://example.com/photo')]:
+    def test_invalid_link_and_forged_ownership(self):
+        for payload in [self.payload(discord_message_url='https://example.com/photo')]:
             response=self.client.post(self.url('photo-create'),payload)
             self.assertEqual(response.status_code,200);self.assertTrue(response.context['form'].errors)
         for field in ['participant_id','team_id','month_id','status','reviewer_verified']:

@@ -401,7 +401,7 @@ class RecoveryScoringTests(TestCase):
         detail = self.client.get(reverse("recovery-provenance-detail", kwargs={
             "pk": self.submission.modifier_provenance.get().pk,
         }))
-        self.assertContains(detail, "No arbitrary editing")
+        self.assertContains(detail, "Scoring record details")
         self.assertNotContains(detail, 'name="amount"')
         routes = (
             reverse("recovery-submission-list"),

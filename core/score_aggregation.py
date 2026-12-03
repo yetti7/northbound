@@ -109,4 +109,18 @@ def challenge_team_totals(*, month, team_ids, effective_from=None, effective_to=
     )
     for participant_id, team_id in attribution.items():
         totals[team_id] += scores[participant_id]["total_pages"]
+    direct=direct_team_game_totals(month=month,team_ids=totals,effective_from=effective_from,effective_to=effective_to)
+    for team_id,points in direct.items():totals[team_id]+=points
     return totals
+
+
+def direct_team_game_totals(*,month,team_ids,effective_from=None,effective_to=None):
+    from .models import TeamGameCredit
+    ids=set(month.teams.filter(pk__in=team_ids).values_list('pk',flat=True))
+    result=dict.fromkeys(ids,0)
+    query=TeamGameCredit.objects.filter(team_id__in=ids,team__month=month,application__game__month=month,
+        application__target_type='team_direct',application__is_voided=False)
+    if effective_from is not None:query=query.filter(effective_date__gte=effective_from)
+    if effective_to is not None:query=query.filter(effective_date__lte=effective_to)
+    for row in query.values('team_id').annotate(points=Sum('amount')):result[row['team_id']]=row['points'] or 0
+    return result

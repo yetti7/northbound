@@ -254,7 +254,10 @@ class PhotoManagementTests(TestCase):
         assign_participant_to_team(month=self.month,participant=self.reader,team=self.other_team,actor=self.actor)
         photo.refresh_from_db();self.credit(photo,'void');photo.refresh_from_db();self.credit(photo,'restore')
         self.assertEqual(challenge_team_totals(month=self.month,team_ids=[self.team.pk,self.other_team.pk]),{self.team.pk:0,self.other_team.pk:518})
-        for state in ['finalizing','completed','archived']:
+        for state in ['finalizing','completed']:
+            ChallengeMonth.objects.filter(pk=self.month.pk).update(status=state);photo.month.refresh_from_db()
+            self.credit(photo,'void');photo.refresh_from_db();self.credit(photo,'restore')
+        for state in ['archived']:
             ChallengeMonth.objects.filter(pk=self.month.pk).update(status=state);photo.month.refresh_from_db()
             with self.assertRaises(PermissionDenied):self.credit(photo,'void')
 

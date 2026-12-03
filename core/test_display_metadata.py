@@ -71,6 +71,8 @@ class SelectionDisplayTests(TestCase):
         self.assertEqual(tbr.books.get().display_title, 'Display title')
 
     def test_unchanged_draft_save_retains_display_and_primary_key(self):
+        type(self.month).objects.filter(pk=self.month.pk).update(status='upcoming')
+        self.month.refresh_from_db()
         values = self.books(1)
         tbr = replace_draft_personal_tbr(enrollment=self.enrollment, books=values)
         book = tbr.books.get()
@@ -104,7 +106,7 @@ class SelectionDisplayTests(TestCase):
         response = self.client.get(reverse('personal-tbr-detail', args=[self.group.slug, self.month.pk]))
         self.assertContains(response, 'Visible title')
         self.assertContains(response, 'Visible author')
-        self.assertContains(response, '123 pages')
+        self.assertEqual(response.context['books'][0].effective_display_page_count,123)
         self.assertContains(response, 'data-book-cover-image hidden')
         self.assertNotContains(response, 'src="malformed"')
         book.refresh_from_db()

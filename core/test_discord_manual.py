@@ -106,7 +106,7 @@ class DiscordManualTests(TestCase):
         self.configure();self.book()
         public=json.dumps(_payload(self.group,'community','status'), ensure_ascii=False)
         private=json.dumps(_payload(self.group,'moderator','status'), ensure_ascii=False)
-        for forbidden in ('November','Private book','Pending','Book submissions','Reader','verified pages'):
+        for forbidden in ('November','Private book','Pending','Book submissions','Reader','competitive points'):
             self.assertNotIn(forbidden,public)
         self.assertNotIn('Automatic community announcements',public)
         self.assertIn('1 review task needs attention',private)

@@ -1,4 +1,4 @@
-"""Reader-owned pending edits and audited requests through existing match records."""
+"""Reader-owned descriptive/pending edits and audited qualification requests."""
 import json
 from importlib import import_module
 from django import forms
@@ -26,11 +26,12 @@ def owns(actor, s):
                 and can_view_challenge(actor, s.month))
 
 
-def eligible(actor, s, *, editing=False):
+def eligible(actor, s, *, editing=False, correction_reviewer=None):
+    from .permissions import staff_correction_window
     from .historical_restoration import limits_automatic_credit
     return bool(owns(actor, s) and not actor.is_superuser and not s.is_removed
         and s.status in ({'pending'} if editing else {'pending', 'approved'})
-        and s.month.status in {'active', 'finalizing'} and s.month.group.is_active
+        and (s.month.status in {'active','finalizing'} or (correction_reviewer is not None and staff_correction_window(correction_reviewer,s.month))) and s.month.group.is_active
         and not s.late_approval_evidence and not limits_automatic_credit(s)
         and not is_active_floater(s.month, s.participant_id)
         and MonthEnrollment.objects.filter(month=s.month, participant=s.participant,
@@ -154,6 +155,9 @@ def available_books(s, domain):
     query = (BotmBook.objects.filter(month=s.month,is_retired=False) if domain=='botm' else
         PersonalTBRBook.objects.filter(personal_tbr__enrollment__month=s.month,
             personal_tbr__enrollment__participant=s.participant,personal_tbr__confirmed_at__isnull=False))
+    if domain=='tbr':
+        from .bingo_tbr import tbr_allowed
+        query=query.filter(pk__in=[book.pk for book in query if tbr_allowed(s,book.pk)])
     return list(query.select_related('catalog_book','catalog_edition__book').order_by('position','pk'))
 
 
@@ -189,8 +193,6 @@ def qualifications(s, actor):
             if not blocked and eligible(actor,s):
                 candidates.append({'book':book,'reason':reason,'strong':strength in {'work','exact'},
                     'token':selection_token(book,actor)})
-        if len(candidates)>3:
-            candidates=[]
         groups.append({'domain':domain, 'label':'BOTM' if domain=='botm' else 'Personal TBR',
             'matches':[{'match':m,'book':getattr(m,field),'requested':bool(request_data(m)),
                         'stale':bool(request_data(m) and request_data(m).get('fingerprint') != identity_stamp(s,getattr(m,field)))} for m in matches],
@@ -215,7 +217,7 @@ def _request(s, actor, domain, token):
     book = selected_book(s,actor,domain,token)
     if domain=='tbr':
         from .prompt_reservations import assert_tbr_allowed
-        assert_tbr_allowed(s)
+        assert_tbr_allowed(s,entry_id=book.pk)
     model, field = DOMAINS[domain]
     matches=list(model.objects.select_for_update().filter(submission=s))
     if any(m.is_qualifying or m.method=='manual_review' or (m.status=='rejected' and getattr(m,field+'_id')==book.pk)
@@ -338,3 +340,107 @@ def review_request(*, submission, actor, domain, match_id, state, decision):
         raise ValidationError('The Reader request is unavailable.')
     result=confirm_suggestion(match=match,actor=actor,decision=decision,expected_fingerprint=match.suggestion_fingerprint)
     return result
+
+
+APPROVED_READER_FIELDS = ('title','author','book_format','reference_url','notes','started_on','completed_on')
+REVIEW_REQUIRED = 'This change needs review because it could affect book identity, qualifications or scoring. Your approved credit has not changed. Ask staff to review this change.'
+
+
+def can_edit_reader(actor, submission):
+    """Keep the existing participation boundary; approved edits have a narrower field contract."""
+    return eligible(actor,submission,editing=True) or (submission.status=='approved' and eligible(actor,submission))
+
+
+def approved_field_limits(submission):
+    limits={'completed_on':'Completion date changes affect dated scoring and need review.'}
+    if submission.prompt_claims.filter(is_current=True).exists():
+        for field in ('title','author'):
+            limits[field]='This qualification records the book identity. Changes need review.'
+    if submission.verification_method!='manual':
+        limits['book_format']='Format follows the verified edition. Changes need review.'
+    elif (submission.theme_claims.exclude(status='rejected').exists()
+          or submission.immersive_requests.filter(status__in=['pending','approved']).exists()
+          or submission.prompt_claims.filter(is_current=True).exists()):
+        limits['book_format']='Format may affect this book’s qualifications. Changes need review.'
+    return limits
+
+
+class ApprovedReaderForm(forms.Form):
+    version=forms.CharField(widget=forms.HiddenInput())
+    title=forms.CharField(max_length=300)
+    author=forms.CharField(max_length=200)
+    book_format=forms.ChoiceField(choices=BookSubmission.Format.choices,label='Reading format')
+    reference_url=forms.URLField(required=False,max_length=1000,label='Reference link')
+    notes=forms.CharField(required=False,label='Your notes',widget=forms.Textarea(attrs={'rows':3}))
+    started_on=forms.DateField(required=False,label='Started reading',widget=forms.DateInput(attrs={'type':'date'}))
+    completed_on=forms.DateField(label='Finished reading',widget=forms.DateInput(attrs={'type':'date'}))
+
+    def __init__(self,*args,submission,**kwargs):
+        initial={name:getattr(submission,name) for name in APPROVED_READER_FIELDS}
+        initial.update(kwargs.pop('initial',{}))
+        super().__init__(*args,initial=initial,**kwargs)
+        self.submission=submission
+        for name,message in approved_field_limits(submission).items():
+            self.fields[name].disabled=True
+            self.fields[name].help_text=message
+        if not self.fields['title'].disabled:
+            self.fields['title'].help_text='Book identity and existing qualifications must stay the same.'
+
+    def clean(self):
+        data=super().clean()
+        start,end=data.get('started_on'),data.get('completed_on')
+        if start and end and start>end:self.add_error('started_on','Start date must be on or before the finish date.')
+        if self.errors:return data
+        from copy import copy
+        from .models import normalize_book_identity
+        from .matching_resolution import _work_identity, _abridgement, identity_stamp
+        # Disabled controls are presentation only; forged changes are rejected too.
+        for name in approved_field_limits(self.submission):
+            original=getattr(self.submission,name)
+            if name in self.data and str(self.data[name])!=('' if original is None else str(original)):
+                self.add_error(name,REVIEW_REQUIRED)
+            data[name]=original
+        proposed=copy(self.submission)
+        for name in APPROVED_READER_FIELDS:setattr(proposed,name,data[name])
+        changed_identity=[name for name in ('title','author') if data[name]!=getattr(self.submission,name)]
+        if changed_identity:
+            work,error=_work_identity(self.submission)
+            stable=all(normalize_book_identity(data[name])==normalize_book_identity(getattr(self.submission,name))
+                       or (work and not error and normalize_book_identity(data[name])==normalize_book_identity(getattr(work,name)))
+                       for name in changed_identity)
+            stable=stable and _abridgement(self.submission)==_abridgement(proposed)
+            # Existing match fingerprints are part of current review/credit evidence.
+            for model,field in DOMAINS.values():
+                for match in model.objects.filter(submission=self.submission).select_related(field+'__catalog_book',field+'__catalog_edition'):
+                    target=getattr(match,field)
+                    if identity_stamp(self.submission,target)!=identity_stamp(proposed,target):stable=False
+            if not stable:
+                for name in changed_identity:self.add_error(name,REVIEW_REQUIRED)
+        return data
+
+
+@transaction.atomic
+def save_approved(*,submission,actor,data):
+    """Descriptive changes only: no approval, matching or score reconciliation."""
+    from .discord_events import observe_book_changes
+    try:actor=get_user_model().objects.get(pk=actor.pk)
+    except get_user_model().DoesNotExist:raise PermissionDenied('Your Reader account is unavailable.') from None
+    current=load(submission.pk,lock=True)
+    if current.status!='approved' or not can_edit_reader(actor,current):
+        raise PermissionDenied('Only your eligible approved book can be edited here.')
+    check_version(current,actor,data.get('version'))
+    unknown=set(data)-set(APPROVED_READER_FIELDS)-{'version','csrfmiddlewaretoken'}
+    if unknown:raise ValidationError('Only the displayed book details can be changed. Pages, approval and qualifications require review.')
+    form=ApprovedReaderForm(data,submission=current)
+    if not form.is_valid():raise ValidationError([str(error) for errors in form.errors.values() for error in errors])
+    before={name:getattr(current,name) for name in APPROVED_READER_FIELDS}
+    changed=[name for name in APPROVED_READER_FIELDS if form.cleaned_data[name]!=before[name]]
+    if not changed:return current
+    with observe_book_changes(current):
+        for name in changed:setattr(current,name,form.cleaned_data[name])
+        current.full_clean()
+        current.save(update_fields=changed)
+        AuditEvent.objects.create(actor=actor,group=current.month.group,action='submission.reader_edited',
+            object_type='BookSubmission',object_id=str(current.pk),summary=json.dumps({'kind':'approved_details',
+                'before':before,'after':{name:getattr(current,name) for name in APPROVED_READER_FIELDS}},default=str,sort_keys=True))
+    return current

@@ -105,7 +105,7 @@
       return;
     }
     const pages = rows.filter(row => row.names.some(name => name.toLowerCase().includes(query)))
-      .reduce((sum, row) => sum + row.pages, 0);
+      .reduce((sum, row) => sum + row.pages, Number(total.dataset?.teamDirectPoints || 0));
     total.textContent = new Intl.NumberFormat('en-US').format(pages);
   }
   input.addEventListener('input', updateTotal);

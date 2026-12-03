@@ -8,7 +8,7 @@ Migration core.0082 adds only nullable custom_cover to PersonalTBRBook. Keeping 
 column nullable permits old-source inserts during a source rollback; no data
 backfill, selection changes, new model or permission expansion is required.
 
-Readers can use Upload Cover / Change Cover on each saved Personal TBR card,
+Readers can use **Cover** on each saved Personal TBR row,
 including locked cards. A separate small multipart form uploads/replaces artwork
 or removes the override. Both saved unlocked and confirmed lists are supported;
 unsaved registration selections still use their existing cover URL previews.

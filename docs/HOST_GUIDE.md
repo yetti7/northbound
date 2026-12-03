@@ -1,5 +1,7 @@
 # Host Guide
 
+Current workflow guidance for v1.1.5. Versioned historical notes below remain historical.
+
 As a Host, you configure and run a particular Challenge: prepare registration,
 organize teams and review support, verify reading, and bring the Challenge to a
 clear finish. Your Host assignment belongs to that Challenge, not to the Group
@@ -110,85 +112,64 @@ In **Signup Questions → Personal TBR**:
    **Full 9-Book TBR Completion Bonus Pages**.
 3. Choose **Save Personal TBR Settings**.
 
-Readers may prepare up to nine books during registration. The list locks when
-registration is confirmed. An answer-editing window does **not** unlock the TBR
-for the Reader. Authorized staff can make protected corrections through
-**Manage TBR**, as described below.
-
-Approved qualifying completions earn the configured per-book bonus. The full-list
-bonus requires a nine-book list and completion of all nine; a shorter completed
-list does not earn that bonus. View the Reader's list, pending/completed states
-and earned modifiers in Participant Detail. See [resolve completion matches](#resolve-botm-and-personal-tbr-matches)
-when an approved book has not contributed as expected.
+Readers can manage up to nine selections until the configured Challenge start time
+or an earlier Active transition. Confirmation and registration closure do not lock
+TBR independently. Eligible confirmed upcoming lists remain editable without reconfirmation.
+Per-book bonuses require qualifying completions; the full-list bonus uses nine-book completion.
 
 ### Help a Reader manage their Challenge TBR
 
-When TBR is enabled, open **Challenge Participants → Manage TBR**, or choose
-**Manage TBR** on the Reader's Participant Detail. The Reader must already have
-a Challenge enrollment. Platform Owners can manage any Reader's Challenge TBR
-across all Groups and Challenges without Group membership or a staff assignment.
-They use the same **Manage TBR** actions on participant lists and profiles, with
-existing locks, protected-history restrictions and Hardcover credential isolation
-unchanged. Group Owners and Moderators can help participants in
-their Group without a Host assignment. Hosts and Floaters can help throughout
-their assigned Challenge; Team Leaders can help only Readers currently assigned
-to their own team. This permission does not grant access to registration answers,
-account settings or the Reader's Hardcover credentials.
+Open the Reader's Participant Detail and choose **Manage TBR**. Platform Administrators
+also have ordinary **TBR Management** in Platform Administration. Existing Group
+Owners/Moderators, Hosts, Floaters and Team Leaders retain their own role/scope boundaries;
+this does not grant registration-answer or account access.
 
-Use **Add Book**, **Move Up**, **Move Down** and **Remove** to organize up to nine
-books. Removed selections stay removed when saved, and remaining books retain
-consecutive positions. Search Hardcover to add or replace a selection, or enter **Title** and
-**Author** manually; **Page Count (Optional)** and **Cover URL (Optional)** may be blank.
+The compact list shows covers, titles, authors and current states. Use **Add Book**,
+**Edit**, **Replace** or **Remove**. Search/manual fields appear only for the selected
+action. Individual changes preserve unrelated positions and IDs, including existing gaps.
+Available slots are reused; routine work does not require rebuilding the list.
 
-Hardcover search results and selected TBR rows show cover thumbnails, including
-saved artwork when staff reopen **Manage TBR**. Missing or unavailable images use
-Northbound's usual placeholder. Selecting a Hardcover edition retains that
-edition's artwork when saved, even if a different edition supplies scoring pages;
-existing saved cover snapshots are preserved.
+Descriptive corrections preserve credit. Replacing/removing a referenced or completed
+entry retains its historical identity and original submissions; replacement gets a
+new ID at the same position. A consequential change presents one concise impact and
+confirmation. Affected qualifications and completion bonuses reconcile atomically;
+restoration retains the original award amount/attribution and original earning evidence.
+Missing or inconsistent history can still require repair. Routine notes are optional.
 
-For a manual book, **Cover URL (Optional)** accepts an HTTP or HTTPS image URL.
-Leave it blank to keep the placeholder; older entries without covers still work.
-The URL is validated, but Northbound does not upload images or fetch them on the
-server. Your browser loads the preview. Catalog artwork is supplied by the signed
-selection rather than an editable manual cover override.
+Full-list setup and confirmation remain collapsed and separate where applicable.
+Confirmation is selection planning, not completed reading or Challenge registration.
 
-
-- **Save TBR** saves the current selections without finalizing an incomplete list.
-- **Save & Complete TBR** finalizes an incomplete list only when all nine selections
-  are valid. It is not shown once the TBR is complete. This completes the planned
-  list, not the reading of those books or the full-list reading bonus.
-
-Neither action completes Challenge registration, supplies required answers,
-reactivates participation or bypasses registration requirements. Readers still
-submit finished books through the usual submission and review process.
-
-Staff can correct selections after the normal Reader editing lock. Books with
-match or award history must retain their selection and position; conflicting
-changes are blocked with an explanation. Completed submissions, approved pages,
-earned bonuses and historical checkpoint snapshots are preserved. The editor
-shows who last updated the list and whether the change was staff-assisted or
-Reader-managed.
-
-Search first uses the acting staff member's authorized personal Hardcover
-connection, then an available authorized Group catalog connection. Manual entry
-remains available when neither works. The Reader need not connect Hardcover,
-and staff never use or see that Reader's private credentials. Search connections
-are read-only for this feature: saving or completing a TBR never queues reading
-sync or writes reading activity to staff or Group Hardcover accounts. The Reader's
-own connection, consent and forward-only synchronization remain separate.
+Search prefers the acting staff member's authorized Hardcover connection, then the
+Group catalog connection; manual entry remains available. The Reader's private credentials
+are never used. TBR actions do not synchronize reading to staff or Group accounts.
 
 ## During registration: plan participants and teams
 
 ### Use Challenge Participants
 
-Open **Challenge Participants**. Compare **Reader**, **Discord Username**,
-**Avg Pages**, **Last Challenge**, **Completed**, **Team** and **Registration**.
-The sortable headings let you compare reading history or find unassigned Readers.
+Open **Challenge Participants** for Reader, Team, Registration and Actions. Search,
+Team filters (All Teams/Unassigned/individual Teams), and Reader/Team sorting keep
+the table compact. **Correct Registration** opens authorized answer correction.
 
-Planning figures come from eligible Completed Challenges in this Group and use
-approved base pages—not current scores with bonuses. Missing history is not zero
-ability. Use these figures as context alongside registration responses; Northbound
-does not choose your community's team-balancing policy.
+Change authorized Team dropdowns, then use either **Save Changes** button. Both save
+all pending assignments, including hidden rows; searching/filtering/sorting preserves
+pending selections. The page shows the unsaved count and warns before leaving.
+Score-neutral assignments save directly; consequential changes use one combined
+impact confirmation, including affected Team Leader appointments. Changes apply atomically.
+Direct Team Game credit stays with the original Team and personal scores are preserved.
+
+Authorized Challenge-wide registration-answer managers can use **Export Participants**
+for the whole persisted enrollment list, regardless of filters or unsaved changes.
+The Excel file includes Display Names, Team/registration, ordered registration answers,
+and Last/Total/Average Base and With Bonuses statistics plus Completed Challenges.
+All historical columns use the same eligible Completed/Archived Challenge population
+within the Group, without a selected-Challenge date cutoff. Withdrawn participation
+is excluded; eligible zero-page and staff-Removed history count. Last values use the
+same latest eligible Challenge; the current Challenge is excluded from history.
+Base is Approved Pages only; bonus-inclusive values
+use authoritative individual scoring and exclude direct Team Game credit. No history
+has blank Last/Average values and zero totals/count. Missing answers are blank.
+Treat exports as private registration/reading data. Stored checkpoint results do not change.
 
 Select a Reader's name for Participant Detail. It brings together **Score**,
 **Planning / History**, **Registration**, **Personal TBR**, **Book of the Month**,
@@ -219,8 +200,8 @@ in Draft, Upcoming and Active, not as an unrestricted late-stage correction tool
 
 1. Open **Teams → Add Team**.
 2. Set the team's **Name** and **Color**, then **Save**.
-3. In **Challenge Participants**, use **Edit Team** beside a Reader, choose their
-   team and **Save**. You can also choose a team when adding a participant.
+3. In **Challenge Participants**, change the Team dropdowns and use **Save Changes**.
+   You can also choose a team when adding a participant.
 4. Open the team to check its **Current Roster**.
 
 Moving a Reader ends their old assignment and creates their current placement;
@@ -262,58 +243,52 @@ Games or BOTM match decisions.
 
 ### Start with Needs Attention or Review Queue
 
-**Needs Attention** groups work by Challenge. It can include new Host-assignment
-notices, pending submissions, pending Theme claims and below-target checkpoint
-warnings. Its number is not a count of unique books: one book can have several
-claims. Use **Open Review Queue** for review work or **Open Challenge Participants**
-for checkpoint follow-up.
-
-The Challenge's **Review Queue** shows pending books and books with pending Theme
-claims, even if the book itself is already approved. Open a book card to review it.
-Hosts see the whole Challenge; Team Leaders see only their current review scope.
-Normal review is available in **Active** and **Finalizing**.
+The Review Queue groups eligible pending tasks by book, Reader and Team. Counts are
+review tasks, not unique books. Open a book to use **Book Audit**; approved books with
+pending secondary qualifications remain reviewable. Existing Restricted/Unrestricted
+Host, Floater and Team Leader boundaries still apply.
 
 ### Make a review decision
 
-1. In **Submitted Book**, read the Reader, title, author, format, completion date,
-   **Submitted Pages**, reference link and **Reader Notes**.
-2. In **Decision**, enter **Approved Pages** for a manual book. Use the verified
-   count, not a bonus-inclusive score. Add an optional **Verification Link**.
-3. Choose the submission **Status**. An Approved book needs a positive approved
-   page count; use Rejected when it should not count, with clear **Review Notes**.
-4. Review each **Theme Claims** response and set that claim's status separately.
-5. Choose **Save Review**, then check the resulting score/progress when necessary.
+Verify the Reader, title/author, format, dates, links, Reader notes, **Recorded Pages**
+and **Approved Pages**. Correct eligible pending information and selections inline.
+Choose independent Approve, Reject or Leave unchanged decisions for the book, Themes,
+Immersive Reading, Bingo and Scavenger Hunt book prompts, then **Save Audit**. All
+initial decisions default to unchanged. Rejections retain meaningful Reader-facing reasons.
+Scavenger Hunt photos remain in their separate workflow.
 
-Approving the book alone does not approve its pending Theme claims. Rejecting
-the book rejects its claims and removes their scoring contribution. Pending or
-rejected books do not contribute approved reading pages. Your decision and notes
-do not replace the Reader's original submitted page count or entry.
+A pending Immersive request is reviewed on this page. When enabled and missing,
+authorized staff can explicitly add/approve it with the eligible pending book, or add
+it to an already-approved book. The real staff actor is recorded. Book rejection or
+ineligibility cannot earn Immersive credit. Existing captured rates are preserved.
+
+Queue-origin saves return to Review Queue; management-origin corrections return to
+the originating workspace. Independent unresolved tasks remain visible.
 
 ### Understand catalog pages versus manual pages
 
-A supported Hardcover selection with a usable scoring page count is automatically
-verified and approved. Its catalog metadata supplies the base pages; the selected
-audio edition may use a separate page-bearing scoring edition. Such a book may
-still appear in the queue because its Theme claims need your decision.
+Recorded Pages and Approved Pages are independent. A verified Hardcover selection
+can approve the book automatically without approving its secondary qualifications.
+Use Approved Pages as the scoring base, never a bonus-inclusive score.
 
-**Hardcover-verified page counts are locked.** The ordinary review form cannot
-override those Approved Pages or reject the catalog-verified book. You can still
-review its Theme claims. Manual entries instead use your approved count. The
-review page shows Submitted Pages and Current Score; it is not a metadata editor.
+On an approved book, use authorized inline correction actions. Score-neutral details
+save directly; consequential changes use one impact summary and confirmation. BOTM/TBR
+Change/Remove/restore operations are atomic and cannot take another Reader's credit.
+Related completion bonuses reconcile while preserving original award amounts and
+attribution. Unrelated qualifications and pending Reader requests remain unchanged.
+Edition & advanced details remains available for deliberate association corrections.
+Routine notes are optional; automatic attribution/change history remain.
 
-For an incorrect manual decision, reopen the book from Participant Detail's
-**Submissions**, adjust the decision and **Save Review** while review is allowed.
-For a book that needs removal, the Challenge submissions section offers Host-only
-**Remove** during the configurable stages. Confirm carefully: it disappears from
-active totals, but its record and removal history are retained. Removal is not
-available in Finalizing simply because review is still open. There is no Host
-control here to edit a Reader's title or completion date.
+Authorized ordinary corrections are available in Active, Finalizing and Completed;
+Archived corrections require Platform Administrator authority. This never reopens
+Reader participation. Recovery is reserved for exceptional data repair. Book removal
+and other destructive operations retain their appropriate safeguards.
 
 ### Read the score correctly
 
 **Base pages + modifiers/bonus pages = final score.** Reports label these
 **Base**, **Modifier** and **Total**; the review screen calls the result total in
-**Current Score**. For example, 300 approved pages plus a 50-page Theme reward
+**Current Score**. For example, 300 Approved Pages plus a 50-page Theme reward
 produces 350 total pages. Do not enter 350 in Approved Pages in that example.
 
 Modifiers can include approved Theme bonuses, qualifying BOTM and TBR rewards,
@@ -348,8 +323,8 @@ review recalculates percentage awards transactionally, without changing fixed-pa
 awards, unrelated rewards or historical checkpoint snapshots. Corrections also update established rejected-claim calculations without changing
 the claim status or activating rewards. Authorized restoration initializes missing
 first-time awards once the book becomes eligible. Ordinary reports,
-catalog changes and repeat reviews do not recalculate awards. Completed/Archived
-Challenges cannot receive ordinary review corrections; existing recovery safeguards
+catalog changes and repeat reviews do not recalculate awards. Authorized staff can
+correct Completed Challenges; Archived corrections require Platform Administrators. Recovery safeguards
 remain in force. There is no conversion control or live calculation preview.
 
 
@@ -422,42 +397,35 @@ Qualifying TBR bonuses contribute to current scores.
 
 ### Create an optional activity
 
-Enable **Games** in Challenge Settings, then open **Games → Add Game**. Set
-**Name**, **Starts At**, **Ends At** and **Maximum Bonus Pages**, and save. The
-maximum is the limit for an individual reward application, not an automatic
-award. A Game's schedule describes the activity; applying a reward is a deliberate
-Host action, available when Games are enabled, the Game is active and the Challenge
-is Active or Finalizing.
+Enable Games, then add a Game with name, opening/closing times and maximum points.
+**Hide Until Opening** and **Hide After Closing** default off. With hiding enabled,
+opening is inclusive and closing exclusive in the existing Group timezone. Reader
+listings/counts/previews/direct URLs agree; authorized Game management access remains.
+Hiding or retiring a Game never removes historical credit.
 
 ### Apply a reward
 
-1. Open the Game and choose **Apply Reward**.
-2. Enter **Amount** and choose **Apply To**: **Individual**, **Team**, or
-   **Challenge-wide** (the entire eligible Challenge).
-3. Select the Reader or team where required and enter **Reason / Note**.
-4. Review **Confirm Reward**, especially its recipient list.
-5. Choose **Confirm and Apply Reward** only when the amount and recipients are right.
+Open the Game and **Apply Reward**. Choose the amount and target:
 
-The amount is awarded to each eligible recipient, not divided among them. The
-recipient list is fixed when you apply it, so later team changes do not silently
-move the reward to other Readers. Its effective date is the Group-local date of
-application; the form does not offer backdating. These pages are modifiers, not
-book submissions.
+- **Assign to Team:** award once to the selected Team, including an empty Team. No
+  individual Reader credit is created. New ordinary awards cannot target Archived Teams.
+- **Assign to Team Members:** award the amount to each eligible member, as before.
+- **Assign to Challenge Members:** award each eligible Challenge member, as before.
+- **Assign to Individual:** award the selected eligible Reader.
+
+Review the target/recipient summary and confirm. Multiple intentional awards are
+allowed; repeated application of the same submission is prevented. Direct Team
+credit stays with the original Team through transfers, contributes to competitive
+Team totals and applicable recaps, and is excluded from Reader scores, Reader Rumble,
+personal history and individual Wrapped. Reports use the effective award date.
 
 ### Correct a reward without hiding what happened
 
-Open the Game's **Reward History** to inspect the amount, reason, person who
-applied it and **Frozen Recipients**. For a mistaken application, choose **Void
-Reward**, provide the reason and **Confirm Void Reward**. Voiding removes its
-score effect but preserves the application, recipients and explanation. If a
-replacement is needed, apply a new correct reward when permitted.
-
-**Retire Game** stops new awards from that Game, without erasing existing rewards.
-**Reactivate Game** makes it available again when other conditions allow.
-**Delete Unused Game** is only for a Game without reward history. Disabling the
-Challenge's Games feature likewise preserves existing rewards and scores.
-Readers can see their resulting scores; detailed reward-management history is
-for Hosts, not a public edit log.
+Reward History offers **Correct award**, **Remove award** and **Restore award**
+where authorized. One scoring impact confirmation preserves original targets,
+effective dates, actor history and void/restoration evidence. Routine correction
+notes are optional. Existing historical authority rules apply. Retire/Reactivate
+controls future awards; deleting a genuinely unused Game remains destructive.
 
 ## Set checkpoints and follow up on progress
 
@@ -532,7 +500,7 @@ The current stage labels are **Draft → Upcoming → Active → Finalizing → 
 | Upcoming | Members can see the Challenge. Take registrations when its registration gate is open; organize teams. No book submissions yet. |
 | Active | Readers with active participation can submit books. Review, monitor reports and apply rewards. Registration may be open or closed independently. |
 | Finalizing | New book submissions and self-registration are closed. Finish outstanding reviews and manual rewards; most normal setup/roster controls are no longer available. |
-| Completed | Results are ready; normal book review is no longer available. Keep the Challenge for reference. |
+| Completed | Results are ready; authorized staff ordinary corrections remain available without reopening Reader participation. |
 | Archived | Put the Challenge away while retaining history. There is no normal backward lifecycle action from Archived. |
 
 Hosts can use the available **Move Forward to** and **Move Back to** actions in
@@ -569,15 +537,15 @@ An active Floater must stop that assignment before competing.
 
 **A Reader cannot edit registration.** Check their chosen answer-editing policy
 and registration time. Host access to answers does not let you change them.
-Confirmed Personal TBR is locked separately for the Reader. Use **Manage TBR**
+Personal TBR locks at Challenge start or an earlier Active transition. Use **Manage TBR**
 for permitted staff assistance; this does not grant answer-editing rights.
 
 **A Team Leader cannot review someone.** Confirm both are on the appropriate
-current team, the leader's assignment is current, and review is still Active or
-Finalizing. Moving a leader ends their former team leadership.
+current team, the leader's assignment is current, and the operation is permitted
+in the Challenge lifecycle. Completed corrections retain existing scope. Moving a leader ends their former team leadership.
 
-**The queue still shows an approved book.** Inspect its pending Theme claims.
-Catalog verification approves base reading, not the Reader's Theme responses.
+**The queue still shows an approved book.** Inspect pending qualifications and Reader
+correction requests. Catalog verification does not approve secondary qualifications.
 
 **A BOTM/TBR bonus is missing.** Check feature enablement, configured bonus,
 approved/nonremoved submission and qualifying completion. Inspect Match History
@@ -614,28 +582,59 @@ Wording changes affect new registrations only. The private registration-detail p
 shows acceptance time, version and exact accepted text; missing historical records
 are labeled **Not recorded**, not fabricated.
 
-**Edit Submission** is available to authorized Hosts, Floaters, scoped Team Leaders,
-Group Owners and Platform Owners during Active/Finalizing. Readers do not gain
-self-edit access. Approved corrections update current scores and applicable bonuses;
-pending books stay pending, and rejected books return to pending. Changing Hardcover
-pages creates a manual override while retaining the edition unless explicitly changed.
-Saved editions are available for edition changes. Theme windows are inclusive;
-removing an existing Theme selection requires explicit confirmation and retains its
-claim history. Stale edits require reloading.
+Current **Book Audit** and **Edit Submission** actions follow the unified-workspace
+and historical-correction guidance above. Eligible Readers also have direct score-neutral
+edits and correction requests. Routine notes are optional; consequential changes retain
+one impact confirmation and automatic history. Theme selection/removal preserves claims.
 
-**Immersive Reading** is configured in Challenge Settings, initially disabled at
-100%. Rates may range from 0–200 and affect new requests only. Approval is separate
-from book approval, including Hardcover auto-approval. The shared Review Queue shows
-eligible Immersive requests as separate entries once the book is approved. Independent
-reviewers retain their existing team scope; Group Owners and Platform Owners retain
-oversight. Existing requests may be reviewed in Finalizing and Completed without
-reopening normal book reviews; Archived remains read-only. Approval adds rounded
-base-page-only bonus provenance, including explicit zero-page awards. Revocation
-requires confirmation and preserves history. Disabling blocks new requests but does
-not cancel existing requests/awards; legitimate page corrections retain captured rates.
+**Immersive Reading** remains independently decided, even when reviewed in Save Audit.
+Pending-book decisions can satisfy the approval dependency in one atomic audit. Missed
+qualifications can be created by authorized staff on eligible pending/approved books.
+Existing requests retain their captured percentage; page corrections use that rate.
+Approved revocation uses its protected impact workflow. Group/Platform oversight and
+existing authorized self-review remain scoped; disabling the feature does not cancel
+existing requests or awards.
 
-**Refresh Metadata** updates presentation only, using the saved Hardcover edition.
-Hosts, Group Owners and Platform Owners can refresh shared BOTM selections; eligible
 Readers can refresh their own TBR. Completed or pending selections refresh artwork
 only. Manual selections cannot refresh. Original selection evidence, matching,
-approved pages and awards are preserved; there is no Refresh All action.
+Approved Pages and awards are preserved; there is no Refresh All action.
+
+## Team Reader Rumble Discord notifications
+
+On a Team, use **Edit Discord Notifications** beside Edit Team and Manage Team Leaders.
+Set enablement, an encrypted webhook, independent posting schedule in the Group timezone, Top 5–25
+slots, Base/Bonus inclusion (at least one), zero-score inclusion and Delete Previous.
+Enablement defaults off; Delete Previous defaults on. Configuration follows existing
+Team scope for Platform Administrators, Hosts, Floaters and Team Leaders. Configuration
+permission alone does not grant score-view/manual-send authority.
+
+Enabled Team notifications permit publishing that Team's Display Names, rankings and
+selected individual scores to its webhook, even if Challenge scores are restricted.
+Discord username privacy stays intact; usernames are not substituted for Display Names.
+Only active enrolled Readers currently on the destination Team are ranked. Transfers,
+ties, zero-score filtering, captured credit and ranking slots use the shared ranking service.
+
+**Test webhook** is a guarded connectivity test. **Send Reader Rumble Now** requires
+both configuration and score-view authority; authorized Completed final rankings can
+be sent manually. Scheduled reports run in Active/Finalizing through the existing
+scheduler and global controls, skipping empty eligible rankings. No extra worker is needed.
+
+PNG reports use the accepted shared renderer; rendering failure uses mention-safe text.
+Ambiguous transport failures never send a second format. Previous-message deletion
+happens only after confirmed replacement, stays Team/destination-specific and respects
+the preference for both formats. Settings expose delivery status. See
+[Discord notifications](DISCORD_NOTIFICATIONS.md#team-reader-rumble).
+
+## Challenge qualification and photo settings
+
+In Signup Questions → Personal TBR, **Bingo and Personal TBR** selects Exclusive
+(default) or Non-exclusive. The latter permits independently eligible qualifications
+on one book. Current settings govern new/different and pending unearned qualifications;
+earned dual credit and evidenced restoration of the same qualification are preserved.
+Changing the setting alone changes no review decision, award or score.
+
+In Scavenger Hunt Settings, **External photo evidence** selects Required (default)
+or Optional. Required needs a valid external Discord message link; Optional permits
+an empty link while still validating supplied links. There is no Reader attestation
+checkbox or native upload. Existing submissions, evidence, decisions and credit are
+not changed automatically. Photos remain separate from Book Audit.

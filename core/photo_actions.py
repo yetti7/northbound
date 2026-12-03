@@ -10,11 +10,10 @@ from django.utils import timezone
 from .models import (ChallengeMonth, Membership, ModifierProvenance, PromptClaim, PromptCompletion, PromptCategory,
                      ScavengerPhotoSubmission, ChallengePrompt, TeamAssignment)
 from .permissions import (membership_for, challenge_review_scope, restricted_host_team_ids,
-    host_scope_allows_reader, can_view_challenge)
+    host_scope_allows_reader, can_view_challenge, staff_correction_window)
 from .photo_submissions import can_review_photo, _audit, edit_pending_photo
 from .photo_review import _state, participation_evidence
 from .prompt_reservations import atomic_reservations, require_ready, category_available
-from .photo_validation import validate_discord_message_url
 
 SALT='northbound.photo-management.v1'
 
@@ -38,14 +37,14 @@ def credit_authority(actor,photo):return _scoped_staff(actor,photo,{'owner','mod
 
 
 def can_correct_photo(actor,photo):
-    return (photo.status in {'pending','approved','rejected'} and photo.month.status in {'active','finalizing'}
-        and category_available(photo.month,'scavenger') and correction_authority(actor,photo))
+    return (photo.status in {'pending','approved','rejected'} and staff_correction_window(actor,photo.month)
+        and category_available(photo.month,'scavenger',actor=actor) and correction_authority(actor,photo))
 
 
 def can_change_photo_credit(actor,photo,action):
-    # Match ordinary Book void/restoration lifecycle; no Finalizing/historical override.
-    return bool(action in {'void','restore'} and photo.month.status=='active'
-        and category_available(photo.month,'scavenger') and credit_authority(actor,photo))
+    # Lifecycle availability is shared; existing Photo credit role/scope checks remain.
+    return bool(action in {'void','restore'} and staff_correction_window(actor,photo.month)
+        and category_available(photo.month,'scavenger',actor=actor) and credit_authority(actor,photo))
 
 
 def scope_readable_photos(actor,month,query=None):
@@ -107,7 +106,8 @@ def correct_photo(*,photo_id,actor,version,prompt_id,discord_message_url='',prev
     photo,actor=_locked(photo_id,actor)
     if not can_correct_photo(actor,photo):raise PermissionDenied('Current scoped Photo correction authority is required.')
     _validate(version,photo,actor,'correct')
-    validate_discord_message_url(discord_message_url)
+    from .photo_validation import validate_photo_evidence
+    validate_photo_evidence(photo.month,discord_message_url)
     claim=PromptClaim.objects.select_for_update().get(photo_submission=photo)
     if prompt_id!=claim.prompt_id:
         if photo.status=='approved':
@@ -185,7 +185,8 @@ def correction_preview(photo,actor,*,prompt_id,discord_message_url=None):
     photo,actor=_locked(photo.pk,actor)
     if not can_correct_photo(actor,photo):raise PermissionDenied
     url=photo.discord_message_url if discord_message_url is None else discord_message_url
-    validate_discord_message_url(url)
+    from .photo_validation import validate_photo_evidence
+    validate_photo_evidence(photo.month,url)
     plan=_correction_plan(photo,actor,prompt_id,url)
     if photo.status=='approved':
         participation_evidence(photo)

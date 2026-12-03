@@ -52,6 +52,8 @@ class TbrCoverPreviewTests(TestCase):
         self.assertEqual(form.cleaned_data["page_count_snapshot"],300)
         formset = PersonalTbrRegistrationBookFormSet({"form-TOTAL_FORMS":"1","form-INITIAL_FORMS":"0","form-0-catalog_selection":result["catalog_selection"]})
         self.assertTrue(formset.is_valid(),formset.errors)
+        type(self.month).objects.filter(pk=self.month.pk).update(status='upcoming')
+        self.month.refresh_from_db()
         saved = replace_draft_personal_tbr(enrollment=self.enrollment,books=formset.book_values())
         self.assertEqual(saved.books.get().cover_url_snapshot,"https://example.com/selected.jpg")
 
@@ -90,7 +92,8 @@ class TbrCoverPreviewTests(TestCase):
         self.assertEqual(tbr.books.get().cover_url_snapshot,"https://example.com/replacement.jpg")
 
     def test_reader_manual_cover_round_trip_and_placeholder(self):
-        self.month.registration_is_open=True;self.month.save()
+        type(self.month).objects.filter(pk=self.month.pk).update(registration_is_open=True,status='upcoming')
+        self.month.refresh_from_db()
         self.enrollment.is_active=False;self.enrollment.save()
         self.client.force_login(self.reader_user)
         url=reverse('challenge-register',args=[self.group.slug,self.month.pk])

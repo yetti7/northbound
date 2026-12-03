@@ -93,10 +93,10 @@ class SubmissionEditingTests(TransactionTestCase):
 
     def test_active_finalizing_and_readonly_lifecycle(self):
         item=self.submission();actor=self.actor();self.client.force_login(actor)
-        for status in ('active','finalizing'):
+        for status in ('active','finalizing','completed'):
             self.month.__class__.objects.filter(pk=self.month.pk).update(status=status)
             self.assertEqual(self.client.get(self.edit_url).status_code,200)
-        for status in ('upcoming','completed','archived'):
+        for status in ('upcoming','archived'):
             self.month.__class__.objects.filter(pk=self.month.pk).update(status=status)
             self.assertEqual(self.client.get(self.edit_url).status_code,403)
             self.assertEqual(self.client.post(self.edit_url,{}).status_code,403)
@@ -117,7 +117,7 @@ class SubmissionEditingTests(TransactionTestCase):
         item=self.submission(catalog=True);actor=self.actor();self.client.force_login(actor)
         data=self.payload(item,actor,submitted_pages=400)
         preview=self.client.post(self.edit_url,data)
-        self.assertContains(preview,'Preview before confirmation')
+        self.assertContains(preview,'Review changes')
         data.update(preview_token=preview.context['preview']['token'],confirm_approved='on')
         response=self.client.post(self.edit_url,data,follow=True)
         self.assertContains(response,'Submission corrections saved.')
@@ -210,7 +210,7 @@ class SubmissionEditingTests(TransactionTestCase):
             item.refresh_from_db();self.assertEqual(item.catalog_edition_id,self.edition.pk)
             data['manual_page_override']='on'
             response=self.client.post(self.edit_url,data)
-            self.assertContains(response,'Preview before confirmation')
+            self.assertContains(response,'Review changes')
             data.update(preview_token=response.context['preview']['token'],confirm_approved='on',confirm_work='on')
             response=self.client.post(self.edit_url,data)
         self.assertEqual(response.status_code,302)

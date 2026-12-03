@@ -75,7 +75,7 @@ class ChallengePurgeRecoveryTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("recovery-challenge-purge", kwargs={"pk": month.pk}))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Current Impact Preview")
+        self.assertContains(response, "Repair impact")
         self.assertContains(response, "Active Challenge")
 
     def test_tier3_form_blocks_wrong_password_name_and_blank_reason_for_active_and_completed(self):

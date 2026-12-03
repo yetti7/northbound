@@ -126,10 +126,8 @@ def award_matches(submission, *, reviewed_at, holds):
              personal_tbr__enrollment__participant=submission.participant,
              personal_tbr__confirmed_at__lte=submission.accepted_at)),
     ):
-        from .prompt_reservations import has_bingo_selection, assert_bingo_allowed
-        if domain == 'tbr' and has_bingo_selection(submission):
-            assert_bingo_allowed(submission)
-            continue
+        from .bingo_tbr import tbr_allowed
+        if domain == 'tbr' and not tbr_allowed(submission):continue
         label = "BOTM" if domain == "botm" else "Personal TBR"
         config = submission.acceptance_claims.get(domain, {})
         if not config.get("enabled"):

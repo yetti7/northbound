@@ -8,15 +8,15 @@ class PhotoSubmissionForm(forms.Form):
     replacement_notice=forms.IntegerField(required=False,min_value=1,widget=forms.HiddenInput)
     prompt = forms.ModelChoiceField(queryset=None, label='Scavenger Hunt Prompt', empty_label='Choose a Photo prompt')
     discord_message_url = forms.URLField(required=False, max_length=500, label='Discord Message Link (Optional)',
-        help_text='A direct Discord message link, if available. Photos stay in Discord.')
-    reader_confirmed = forms.BooleanField(label='I have posted my photo in the designated Discord channel.')
+        help_text='A direct Discord message link. Photos stay in Discord.')
 
     def __init__(self, *args, month, member, photo=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['prompt'].queryset = available_photo_prompts(month, member.pk, photo_id=photo.pk if photo else None)
         self.fields['prompt'].label_from_instance = lambda p: f'{p.number}. {p.description}'
+        self.fields['discord_message_url'].required=month.scavenger_photo_evidence_required
+        self.fields['discord_message_url'].label='Discord message link' + ('' if month.scavenger_photo_evidence_required else ' (optional)')
         if photo:
-            self.fields.pop('reader_confirmed')
             self.fields['version'] = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
     def clean_discord_message_url(self):
@@ -60,6 +60,8 @@ class PhotoStaffCorrectionForm(forms.Form):
     def __init__(self,*args,photo,**kwargs):
         super().__init__(*args,**kwargs)
         from .models import ChallengePrompt
+        self.fields['discord_message_url'].required=photo.month.scavenger_photo_evidence_required
+        self.fields['discord_message_url'].label='Discord message link' + ('' if photo.month.scavenger_photo_evidence_required else ' (optional)')
         self.fields['prompt'].queryset=ChallengePrompt.objects.filter(category=photo.prompt_claim.category,submission_type='photo').order_by('number')
         self.fields['prompt'].label_from_instance=lambda p:f'{p.number}. {p.description}'
 

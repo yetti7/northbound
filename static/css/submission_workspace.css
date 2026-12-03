@@ -14,3 +14,23 @@
 
 .submission-workspace fieldset{border:0;padding:0;margin:0;min-width:0}.submission-workspace .details{grid-template-columns:minmax(100px,150px) minmax(0,1fr)}
 @media(max-width:440px){.submission-workspace .details{grid-template-columns:minmax(0,1fr);gap:.25rem}.submission-workspace .details dd+dt{margin-top:.7rem}}
+
+/* Book audit only: independent decisions share one form and wrap on phones. */
+.audit-qualifications{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.audit-qualifications>.card{margin:0}
+.audit-item+.audit-item{border-top:1px solid var(--border);margin-top:1rem;padding-top:1rem}
+.audit-item h4{margin:.3rem 0}
+.audit-form label{display:block}
+.audit-form select,.audit-form textarea{width:100%}
+@media(max-width:768px){.audit-qualifications{grid-template-columns:minmax(0,1fr)}}
+
+.audit-workspace{max-width:66rem}.audit-summary{display:flex;justify-content:space-between;gap:1rem;padding:1rem!important}.audit-summary h2{margin:0}.audit-summary p{margin:.3rem 0}.audit-workspace .workspace-heading{margin-bottom:.6rem}.audit-workspace .workspace-navigation{margin:.7rem 0}
+.audit-workspace .audit-domain h2,.audit-workspace .audit-book-decision h2{font-size:1.1rem;margin:0 0 .6rem}.audit-workspace .audit-domain h3{font-size:1rem;margin:0}.audit-row-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.audit-workspace .audit-item+.audit-item{margin-top:.6rem;padding-top:.6rem}.audit-workspace .audit-form{gap:.7rem}.audit-workspace .audit-decisions>div{display:flex;flex-wrap:wrap;gap:.4rem}.audit-workspace .audit-decisions label{display:inline-flex;align-items:center;gap:.35rem;min-height:40px;padding:.3rem .5rem;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:.9rem;margin:.3rem 0}.audit-decisions input{width:auto!important;margin:0}.audit-decisions label:has(input:checked){border-color:var(--accent2);background:var(--surface-soft)}
+.audit-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem 1rem}.audit-field-grid>div{min-width:0}.audit-field-grid textarea{min-height:64px}.audit-workspace summary{cursor:pointer;font-weight:650;min-height:36px}.audit-domain details{margin:.45rem 0}
+.audit-actions{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem;background:var(--surface,#181c30);border:1px solid var(--border);border-radius:10px;box-shadow:0 -4px 20px #0003}.audit-actions span{font-size:.85rem;color:var(--muted)}.audit-protected{margin-top:.7rem}.audit-protected form{margin-top:.75rem}.audit-selections input[type=checkbox]{width:auto}
+@media(max-width:768px){.audit-summary{display:block}.audit-field-grid{grid-template-columns:minmax(0,1fr)}.audit-actions{padding-bottom:max(.65rem,env(safe-area-inset-bottom))}.audit-actions span{max-width:45%}.audit-actions .button{flex:1}}
+
+/* Plain qualification actions keep unavailable destination controls out of the way. */
+[data-credit-form]:has(input[value="reverse"]:checked) [data-credit-destination]{display:none}
+.audit-protected summary{overflow-wrap:anywhere}.audit-protected .action-row{flex-wrap:wrap}

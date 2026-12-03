@@ -39,24 +39,24 @@ def can_generate_reader_rumble(actor, team):
             or roster_read_scope_includes(challenge_review_scope(actor, month), team.pk))
 
 
-def build_reader_rumble(*, actor, team, top=20, bonuses=False, include_zero=False):
+def build_reader_rumble(*, actor, team, top=20, bonuses=False, include_zero=False, include_base=True):
     # The presentation service itself authorizes; callers cannot bypass the view.
     if not can_generate_reader_rumble(actor, team):
         raise PermissionDenied('Scoped staff access to individual Reader scores is required.')
-    if type(top) is not int or top not in LIMITS or type(bonuses) is not bool or type(include_zero) is not bool:
+    if type(top) is not int or top not in LIMITS or type(bonuses) is not bool or type(include_zero) is not bool or type(include_base) is not bool or not (include_base or bonuses):
         raise forms.ValidationError('Choose an available leaderboard size and scoring mode.')
     members = list(Membership.objects.filter(group=team.month.group,
         month_enrollments__month=team.month, month_enrollments__is_active=True,
         team_assignments__month=team.month, team_assignments__team=team,
         team_assignments__ended_at__isnull=True).select_related('user__northbound_profile').distinct())
     scores = challenge_score_totals(month=team.month, participant_ids=[m.pk for m in members])
-    key = 'total_pages' if bonuses else 'base_pages'
+    key = 'total_pages' if bonuses and include_base else ('modifier_pages' if bonuses else 'base_pages')
     if not include_zero:
         members = [m for m in members if scores[m.pk][key] != 0]
     members.sort(key=lambda m: (-scores[m.pk][key], m.user.public_name.casefold(), m.pk))
     artwork = team_branding(actor, team, presentation=False)
     return {'team': team.name, 'challenge': team.month.name, 'top': top,
-        'metric': 'Total Challenge Points' if bonuses else 'Base Pages',
+        'metric': ('Total Challenge Points' if include_base else 'Bonus Points') if bonuses else 'Base Pages',
         'rows': [{'rank': rank, 'participant_id': m.pk, 'display_name': m.user.public_name, 'value': scores[m.pk][key]}
                  for rank, m in enumerate(members[:top], 1)],
         'timezone': team.month.group.timezone,

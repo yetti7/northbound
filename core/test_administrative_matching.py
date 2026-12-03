@@ -51,12 +51,13 @@ class AdministrativeMatchingTests(TestCase):
 
     def test_reason_and_identity_conflict_acknowledgement(self):
         self.setup_operation()
-        with self.assertRaises(ValidationError):preview_credit(submission=self.s,actor=self.admin,**self.data(reason=' '))
+        before=list(BotmMatch.objects.values())
+        preview_credit(submission=self.s,actor=self.admin,**self.data(reason=' '))
+        self.assertEqual(list(BotmMatch.objects.values()),before)
         self.s.catalog_book=self.book;self.s.save()
         other=CatalogBook.objects.create(provider='hardcover',provider_book_id='other',title='Other',author='Other')
         self.target.catalog_book=other;self.target.save()
-        with self.assertRaisesMessage(ValidationError,'Acknowledge'):
-            preview_credit(submission=self.s,actor=self.admin,**self.data())
+        preview_credit(submission=self.s,actor=self.admin,**self.data())
         self.execute(**self.data(acknowledge=True))
         self.assertTrue(BotmMatch.objects.get(submission=self.s).decision_evidence['identity_conflict_acknowledged'])
 
@@ -115,12 +116,17 @@ class AdministrativeMatchingTests(TestCase):
         match.refresh_from_db();self.assertTrue(match.is_qualifying);self.assertEqual(match.decision_evidence,evidence)
 
     def test_frozen_completion_reversal_is_blocked_without_writes(self):
+        from .models import BotmCompletionAward
         self.setup_operation();BotmBook.objects.filter(month=self.month,position=2).delete()
-        self.execute(**self.data());before=BotmMatch.objects.values().get()
-        with self.assertRaisesMessage(ValidationError,'frozen completion'):
-            preview_credit(submission=self.s,actor=self.admin,**self.data(operation='reverse'))
-        self.assertEqual(BotmMatch.objects.values().get(),before)
-        self.assertEqual(AuditEvent.objects.filter(action='submission.credit_reverse').count(),0)
+        self.execute(**self.data());award=BotmCompletionAward.objects.get()
+        original=(award.pk,award.bonus_amount_snapshot,award.effective_date)
+        preview_credit(submission=self.s,actor=self.admin,**self.data(operation='reverse'))
+        self.assertTrue(BotmMatch.objects.get(submission=self.s).is_qualifying)
+        self.execute(**self.data(operation='reverse'))
+        award.refresh_from_db();self.assertFalse(award.is_qualifying)
+        self.assertEqual((award.pk,award.bonus_amount_snapshot,award.effective_date),original)
+        self.assertFalse(BotmMatch.objects.get(submission=self.s).is_qualifying)
+        self.assertEqual(AuditEvent.objects.filter(action='submission.credit_reverse').count(),1)
 
     def test_scope_lifecycle_and_ineligible_submission(self):
         self.setup_operation()
@@ -130,7 +136,9 @@ class AdministrativeMatchingTests(TestCase):
         self.s.status='pending';self.s.save()
         with self.assertRaises(ValidationError):preview_credit(submission=self.s,actor=self.admin,**self.data())
         self.s.status='approved';self.s.save();self.month.transition_to('finalizing');self.month.transition_to('completed')
-        with self.assertRaises(ValidationError):preview_credit(submission=self.s,actor=self.admin,**self.data())
+        preview_credit(submission=self.s,actor=self.admin,**self.data())
+        ChallengeMonth.objects.filter(pk=self.month.pk).update(status='archived')
+        with self.assertRaises((PermissionDenied,ValidationError)):preview_credit(submission=self.s,actor=self.admin,**self.data())
 
     def test_unexpected_cross_domain_mutation_rolls_back(self):
         self.setup_operation();from .botm_matching import _finalize_submission_matches
@@ -158,15 +166,13 @@ class AdministrativeMatchingTests(TestCase):
     def test_frozen_tbr_completion_is_not_rewritten_or_reversed(self):
         self.setup_operation();self.execute(**self.data('tbr'))
         for book in self.tbr.books.exclude(position=1):
-            other=self.submission(title=book.title_snapshot,author=book.author_snapshot,pages=100)
-            sync_tbr(other)
+            other=self.submission(title=book.title_snapshot,author=book.author_snapshot,pages=100);sync_tbr(other)
         from .models import PersonalTBRCompletionAward
-        before=list(PersonalTBRCompletionAward.objects.values())
-        self.assertTrue(before[0]['is_qualifying'])
-        with self.assertRaisesMessage(ValidationError,'frozen completion'):
-            preview_credit(submission=self.s,actor=self.admin,**self.data('tbr','reverse'))
-        self.assertEqual(list(PersonalTBRCompletionAward.objects.values()),before)
-        self.assertTrue(PersonalTBRMatch.objects.get(submission=self.s).is_qualifying)
+        award=PersonalTBRCompletionAward.objects.get();original=(award.pk,award.bonus_amount_snapshot,award.effective_date)
+        self.execute(**self.data('tbr','reverse'))
+        award.refresh_from_db();self.assertFalse(award.is_qualifying)
+        self.assertEqual((award.pk,award.bonus_amount_snapshot,award.effective_date),original)
+        self.assertFalse(PersonalTBRMatch.objects.get(submission=self.s).is_qualifying)
 
     def test_administrator_can_explicitly_restore_reviewer_rejection(self):
         from .matching_resolution import confirm_suggestion

@@ -1,40 +1,31 @@
-# Roles and monthly lifecycle
+# Roles and Challenge lifecycle
 
-Brief terminology reference, not a detailed role guide. For installation and
-operations start with [Self-hosting](SELF_HOSTING.md).
+Group membership, Challenge staffing, Reader enrollment and Team assignment are
+separate relationships. Platform Administration never creates implicit participation.
 
-## Roles
+| Role | Scope and boundaries |
+| --- | --- |
+| Platform Administrator / Platform Owner | Installation-wide administration; ordinary Archived corrections; no implicit Reader credit |
+| Group Owner | Group settings, membership and existing oversight/correction capabilities; ordinary book review still requires a review role |
+| Moderator | Delegated Group capabilities and existing TBR assistance; no automatic Challenge-wide book review |
+| Host | Assigned Challenge, subject to configured Restricted/Unrestricted boundaries |
+| Floater | Assigned Challenge review/support; non-competing and not a general Host or Game-award manager |
+| Team Leader | Existing eligible current Team review/assistance; no cross-Team authority |
+| Reader | Own eligible participation, submissions, direct edits and correction requests |
 
-| Role | Scope | Main capabilities |
-|---|---|---|
-| Platform owner | Entire installation | Unrestricted installation administration, including Challenge operations, review and global Challenge TBR management without Group membership or staffing; no implicit Reader participation or scoring |
-| Group owner | One group | Group administration, permission management and Challenge TBR assistance for participants in their Group; Challenge operation follows the applicable authority rules |
-| Moderator | One group | Delegated group authority; current defaults cover Group announcements, Challenge TBR assistance within their Group and restricted team statistics, with per-member capability overrides; Challenge review requires staffing |
-| Member | One group | Persistent group membership; Reader participation is determined separately for each challenge month |
-| Host | One challenge month | Operates existing Challenge teams, rosters, enrollment administration, themes, Challenge announcements, submission soft-removal, and Challenge-wide submission/theme-claim review; manages participant Challenge TBRs in that Challenge; assignment itself does not create participation |
-| Team Leader | One challenge month and team | Competing Reader who is already enrolled and assigned to that team; reviews submissions and theme claims and manages Challenge TBRs only for Readers currently on that team |
-| Floater | One challenge month | Non-competing, no-team staffing support with Challenge-wide submission and theme-claim review and Challenge TBR assistance; no Host, team-management, scoring, visibility, or completed-book submission authority |
+| State | Reader participation and corrections |
+| --- | --- |
+| Draft | Existing preparation/visibility rules; no new public participation |
+| Upcoming | Registration follows its own gate; eligible registered Readers manage TBR until configured start |
+| Active | Reader TBR selections locked; normal reading/submission rules apply |
+| Finalizing | Existing final submission rules; authorized staff review/correct |
+| Completed | No reopened Reader participation; authorized staff ordinary corrections remain available |
+| Archived | Historical Reader view; ordinary corrections require Platform Administrator authority |
 
-An account can belong to multiple groups with a different role in each. Creating a group makes a normal user its owner. Joining with an access code creates a member record; a group owner or Platform Owner can then adjust that role.
+Reader TBR locks at the configured Challenge start timestamp or earlier Active
+transition. Confirmation and registration closure do not lock it independently.
+Server checks also protect stale forms and delayed lifecycle activation.
 
-Platform owners have equal installation-wide authority and remain separate from group roles. Code deployment and schema migrations remain deployment operations.
-
-TBR assistance does not grant registration-answer, account-setting or credential
-access. Staff may save drafts, complete nine valid selections without completing
-registration, and make protected post-lock corrections. See the
-[staff TBR workflow](HOST_GUIDE.md#help-a-reader-manage-their-challenge-tbr).
-
-## Challenge-month states
-
-| State | Meaning |
-|---|---|
-| Draft | Challenge preparation |
-| Upcoming | Published/pre-start Challenge; registration follows its separate gate |
-| Active | Active Challenge participation and submission period |
-| Finalizing | Submissions have ended; authorized staff finish review |
-| Completed | Completed Challenge history; reopening requires explicit recovery confirmation |
-| Archived | Historical read-only view |
-
-Registration being open is separate from lifecycle state. Normal lifecycle changes
-move one adjacent stage at a time; moving backward requires explicit confirmation.
-Archived Challenges cannot move backward through the normal lifecycle.
+Historical correction authority does not broaden Team/Group/Challenge scope or reopen
+registration. Ordinary corrections use management; Recovery is for exceptional repair.
+Lifecycle transitions keep their existing confirmation and scheduling rules.

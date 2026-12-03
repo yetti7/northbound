@@ -13,7 +13,6 @@ from .permissions import (challenge_review_scope, can_view_challenge, membership
                           is_active_floater)
 from .prompt_reservations import (atomic_reservations, require_ready, category_available,
                                   _reader_eligible, HOLDING)
-from .photo_validation import validate_discord_message_url
 
 
 def can_review_photo(actor, photo):
@@ -21,7 +20,8 @@ def can_review_photo(actor, photo):
     if not actor.is_authenticated or not actor.is_active or not can_view_challenge(actor, photo.month):
         return False
     scope = challenge_review_scope(actor, photo.month)
-    if not scope or photo.month.status not in {'active', 'finalizing'}:
+    from .permissions import staff_correction_window
+    if not scope or not staff_correction_window(actor,photo.month):
         return False
     if scope[0] == 'challenge':
         return True
@@ -46,8 +46,8 @@ def _audit(photo, actor, action, **detail):
         summary=json.dumps({'challenge_id':photo.month_id, 'reader_id':photo.participant_id, **detail}, sort_keys=True))
 
 
-def available_photo_prompts(month, participant_id, *, photo_id=None):
-    if not category_available(month, 'scavenger'):
+def available_photo_prompts(month, participant_id, *, photo_id=None, actor=None):
+    if not category_available(month, 'scavenger',actor=actor):
         return ChallengePrompt.objects.none()
     held = PromptClaim.objects.filter(participant_id=participant_id, is_current=True, state__in=HOLDING)
     if photo_id:
@@ -57,10 +57,10 @@ def available_photo_prompts(month, participant_id, *, photo_id=None):
         pk__in=held.values('prompt_id')).order_by('number')
 
 
-def _prompt(month, participant_id, prompt_id, *, photo_id=None):
+def _prompt(month, participant_id, prompt_id, *, photo_id=None, actor=None):
     if type(prompt_id) is not int or prompt_id <= 0:
         raise ValidationError('Choose a valid Photo prompt.')
-    prompt = available_photo_prompts(month, participant_id, photo_id=photo_id).select_for_update().filter(pk=prompt_id).first()
+    prompt = available_photo_prompts(month, participant_id, photo_id=photo_id,actor=actor).select_for_update().filter(pk=prompt_id).first()
     if prompt is None:
         raise ValidationError('This Photo prompt is unavailable, already reserved, or outside this Challenge.')
     return prompt
@@ -68,7 +68,7 @@ def _prompt(month, participant_id, prompt_id, *, photo_id=None):
 
 @atomic_reservations
 @observe_photo
-def create_photo_submission(*, month_id, actor, prompt_id, reader_confirmed, discord_message_url='', replacement_notice=None):
+def create_photo_submission(*, month_id, actor, prompt_id, reader_confirmed=None, discord_message_url='', replacement_notice=None):
     require_ready()
     if not actor.is_authenticated or not actor.is_active:
         raise PermissionDenied('An active authenticated Reader is required.')
@@ -79,14 +79,13 @@ def create_photo_submission(*, month_id, actor, prompt_id, reader_confirmed, dis
         raise PermissionDenied('Only an eligible Reader may submit their own Photo activity.')
     if month.status != 'active' or not category_available(month, 'scavenger'):
         raise ValidationError('New Photo submissions require an enabled Active Challenge.')
-    if reader_confirmed is not True:
-        raise ValidationError('Confirm that you posted your photo in the designated Discord channel.')
-    validate_discord_message_url(discord_message_url)
+    from .photo_validation import validate_photo_evidence
+    validate_photo_evidence(month,discord_message_url)
     enrollment = MonthEnrollment.objects.select_for_update().filter(month=month, participant=member, is_active=True, awaiting_scoring_team=False).first()
     if not enrollment:
         raise ValidationError('Current Reader participation is required.')
     now = timezone.now()
-    photo = ScavengerPhotoSubmission(month=month, participant=member, reader_confirmed=True,
+    photo = ScavengerPhotoSubmission(month=month, participant=member, reader_confirmed=reader_confirmed is True,
                                      discord_message_url=discord_message_url, submitted_at=now)
     _reader_eligible(photo)
     from .participation import ensure_participation_period
@@ -102,7 +101,7 @@ def create_photo_submission(*, month_id, actor, prompt_id, reader_confirmed, dis
     photo.acceptance_evidence = {'enrollment_id': enrollment.pk, 'period_id': period.pk,
         'team_assignment_id': assignment.pk if assignment else None,
         'team_id': assignment.team_id if assignment else None, 'accepted_at': now.isoformat(),
-        'group_timezone': month.group.timezone, 'reader_confirmed': True}
+        'group_timezone': month.group.timezone, 'reader_confirmed': photo.reader_confirmed}
     prompt = _prompt(month, member.pk, prompt_id)
     photo.save()
     # Freeze before capturing the set so Photo and Book evidence have the same meaning.
@@ -206,10 +205,12 @@ def edit_pending_photo(*, photo_id, actor, version, prompt_id, discord_message_u
         raise PermissionDenied('Current Pending Photo edit authority is required.')
     if type(version) is not int or photo.version != version:
         raise ValidationError('This Photo submission changed. Reload before saving.')
-    validate_discord_message_url(discord_message_url)
+    if staff:photo._photo_correction_actor=actor
+    from .photo_validation import validate_photo_evidence
+    validate_photo_evidence(photo.month,discord_message_url)
     _reader_eligible(photo)
     claim = PromptClaim.objects.select_for_update().select_related('prompt','category').get(photo_submission=photo)
-    prompt = _prompt(photo.month, photo.participant_id, prompt_id, photo_id=photo.pk)
+    prompt = _prompt(photo.month, photo.participant_id, prompt_id, photo_id=photo.pk,actor=actor if staff else None)
     before = {'prompt_id':claim.prompt_id, 'selection':claim.selection_evidence}
     link_changed = photo.discord_message_url != discord_message_url
     prompt_changed = claim.prompt_id != prompt.pk

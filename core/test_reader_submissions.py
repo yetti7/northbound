@@ -67,8 +67,12 @@ class ReaderSubmissionTests(TestCase):
         self.assertEqual(self.client.post(self.url_for(s),{}).status_code,403)
         self.assertEqual(self.client.get(reverse('submission-editor',args=['hotfix',self.month.pk,s.pk])).status_code,200)
 
-    def test_approved_rejected_voided_and_closed_not_editable(self):
-        for status in ('approved','rejected'):
+    def test_approved_details_have_separate_editor_and_other_locks_remain(self):
+        approved=self.submission(status='approved')
+        self.assertFalse(service.eligible(self.reader.user,approved,editing=True))
+        self.assertTrue(service.can_edit_reader(self.reader.user,approved))
+        self.assertEqual(self.client.get(self.url_for(approved,'reader-submission-edit')).status_code,200)
+        for status in ('rejected',):
             s=self.submission(status=status)
             self.assertFalse(service.eligible(self.reader.user,s,editing=True))
             self.assertEqual(self.client.get(self.url_for(s,'reader-submission-edit')).status_code,403)
@@ -253,8 +257,8 @@ class ReaderSubmissionTests(TestCase):
         self.assertContains(response,'Completion date must fall inside the challenge month')
         self.assertContains(response,'Cancel')
         BookSubmission.objects.filter(pk=s.pk).update(status='approved',approved_pages=384)
-        self.assertNotContains(self.client.get(self.url_for(s)),'Edit Submission')
-        self.assertContains(self.client.get(self.url_for(s)),'Request Review')
+        self.assertContains(self.client.get(self.url_for(s)),'Edit Submission')
+        self.assertContains(self.client.get(self.url_for(s)),'Request Correction')
 
     def test_finalizing_reader_edit_and_read_only_picker_preview(self):
         s=self.submission()
@@ -347,7 +351,7 @@ class ReaderSubmissionTests(TestCase):
         self.client.force_login(actor)
         url=reverse('submission-review',args=['hotfix',self.month.pk,s.pk])
         response=self.client.get(url)
-        self.assertContains(response,'Reader Qualification Requests')
+        self.assertContains(response,'BOTM / Personal TBR matching')
         response=self.client.post(url,{'action':'reader-qualification-review','request_version':service.version(s,actor),
             'domain':'tbr','match_id':match.pk,'decision':'confirmed'})
         self.assertEqual(response.status_code,302)
@@ -391,7 +395,7 @@ class ReaderSubmissionTests(TestCase):
         title='Death Valley: A Journey'
         PersonalTBRBook.objects.filter(pk=book.pk).update(title_snapshot=title,normalized_title=normalize_book_identity(title))
         book.refresh_from_db();s=self.submission(status='approved');s.author=book.author_snapshot;s.save()
-        self.assertContains(self.client.get(self.url_for(s)),'Possible Match')
+        self.assertContains(self.client.get(self.url_for(s)),'Request Correction')
         self.assertFalse(PersonalTBRMatch.objects.exists())
         match=self.request_match(s,book)
         self.assertFalse(match.is_qualifying)
@@ -470,7 +474,7 @@ class ReaderSubmissionTests(TestCase):
         self.assertEqual(BookSubmission.objects.filter(pk=s.pk).values().get(),before)
         BookSubmission.objects.filter(pk=s.pk).update(status='approved',approved_pages=384)
         with patch('core.views._submission_catalog_action') as catalog:
-            self.assertEqual(self.client.post(self.url_for(s,'reader-submission-edit'),{'action':'search'}).status_code,403)
+            self.assertEqual(self.client.post(self.url_for(s,'reader-submission-edit'),{'action':'search'}).status_code,200)
             catalog.assert_not_called()
 
     def test_existing_pending_theme_is_not_lost_when_theme_is_hidden(self):

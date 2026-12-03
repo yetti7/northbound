@@ -4,12 +4,11 @@ from urllib.parse import urlencode, urlsplit, parse_qsl
 from django.shortcuts import render
 from django.urls import reverse, resolve
 from .models import BookSubmission, MonthEnrollment, TeamAssignment, BotmMatch, PersonalTBRMatch
-from .permissions import can_edit_submission, can_review_submission
+from .permissions import can_edit_submission, can_review_submission, staff_correction_window
 from .administrative_matching import can_manage_credit
 from .navigation_context import contextual_url, unpack
 
-SECTIONS=(('overview','Overview'),('edit','Edit Book'),('qualifications','Qualifications'),
-          ('review','Review & Scoring'),('history','History'))
+SECTIONS=(('review','Book workspace'),('edit','Edition & advanced details'),('history','History'))
 
 
 def can_enter(actor, submission):
@@ -36,6 +35,16 @@ def section_url(request,submission,section='overview',**query):
 def query_url(url,**query):
     parts=urlsplit(url);values=dict(parse_qsl(parts.query));values.update(query)
     return parts._replace(query=urlencode(values)).geturl()
+
+
+def audit_return_url(request, submission):
+    data = unpack(request, request.GET.get('nav', ''))
+    if data and data['name'] == 'review-queue':
+        url = reverse(data['name'], kwargs=data['kwargs'])
+        return url + ('?' + urlencode(data['query']) if data['query'] else '')
+    if request.POST.get('workspace_return') == '1':
+        return section_url(request, submission, 'review')
+    return reverse('review-queue', args=[submission.month.group.slug, submission.month_id])
 
 
 def state_return_url(request,submission):
@@ -77,7 +86,7 @@ def qualification_overview(actor, submission):
         category=next((category for category in configured if category.kind==kind),None)
         if not claims and not (category and category.enabled):
             continue
-        operational=bool(category and category_available(month,kind))
+        operational=bool(category and category_available(month,kind,actor=actor))
         if automation_excluded(month):
             availability='Unavailable: this Challenge is excluded from automated prompts.'
         elif not category or not category.enabled:
@@ -86,7 +95,7 @@ def qualification_overview(actor, submission):
             availability='Recorded history only; prompt workflows are unavailable.'
         elif month.status in {'draft','upcoming'}:
             availability='Available when the Challenge is Active.'
-        elif month.status not in {'active','finalizing'}:
+        elif not staff_correction_window(actor,month):
             availability='Read-only in this Challenge lifecycle stage.'
         elif not operational:
             availability='No active prompts are configured.'
@@ -109,7 +118,7 @@ def workspace_context(request,submission,section):
     args=[month.group.slug,month.pk,submission.pk]
     review=can_review_submission(actor,submission)
     editable=can_edit_submission(actor,submission)
-    active=not submission.is_removed and month.status in {'active','finalizing'}
+    active=not submission.is_removed and staff_correction_window(actor,month)
     credit=can_manage_credit(actor,submission)
     cards=matching_cards(submission)
     card_map={(c['domain'],c['entry'].pk):c for c in cards}
@@ -129,8 +138,8 @@ def workspace_context(request,submission,section):
             if credit and active and submission.status=='approved' and getattr(month,'botm_enabled' if domain=='botm' else 'tbr_enabled'):
                 operation='reverse' if match.is_qualifying else 'restore' if match.status=='rejected' and match.method=='manual_review' else None
                 if operation:
-                    row['correction_url']=query_url(operation_url(request,'submission-credit',args),domain=domain,entry=book.pk,operation=operation)+'#credit-'+domain
-                    row['correction_label']='Review Qualification Reversal' if operation=='reverse' else 'Review Qualification Restoration'
+                    row['correction_url']=section_url(request,submission,'review')+'#qualification-'+domain
+                    row['correction_label']='Remove qualification' if operation=='reverse' else 'Restore qualification'
             if requested and match.status=='pending_review' and review and active:
                 from .matching_resolution import identity_stamp
                 stale=request_data(match).get('fingerprint')!=identity_stamp(submission,book)

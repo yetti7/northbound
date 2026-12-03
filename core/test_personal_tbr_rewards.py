@@ -115,8 +115,8 @@ class PersonalTbrPerBookRewardTests(TestCase):
         self.assertFalse(ModifierProvenance.objects.filter(source_type=ModifierProvenance.SourceType.TBR_BOOK).exists())
         self.month.tbr_book_bonus_pages = 40; self.month.save(update_fields=["tbr_book_bonus_pages"])
         synchronize_personal_tbr_book_reward(match)
-        self.assertEqual(self.provenance(match).amount, 40)
-        self.assertEqual(self.score(), {"base_pages": 300, "modifier_pages": 40, "total_pages": 340})
+        self.assertFalse(ModifierProvenance.objects.filter(source_type=ModifierProvenance.SourceType.TBR_BOOK).exists())
+        self.assertEqual(self.score(), {"base_pages": 300, "modifier_pages": 0, "total_pages": 300})
 
     def test_pending_rejected_confirmed_and_reconfirmed_toggle_same_reward(self):
         book = self.add_tbr_book(); self.lock_tbr(); submission = self.submission()
@@ -180,7 +180,7 @@ class PersonalTbrPerBookRewardTests(TestCase):
         provenance.refresh_from_db(); self.assertTrue(provenance.is_active)
         self.month.tbr_book_bonus_pages = 0; self.month.save(update_fields=["tbr_book_bonus_pages"])
         synchronize_personal_tbr_book_rewards_for_challenge(self.month)
-        provenance.refresh_from_db(); self.assertFalse(provenance.is_active)
+        provenance.refresh_from_db(); self.assertTrue(provenance.is_active)
         self.month.tbr_book_bonus_pages = 75; self.month.save(update_fields=["tbr_book_bonus_pages"])
         synchronize_personal_tbr_book_rewards_for_challenge(self.month)
         provenance.refresh_from_db(); self.assertTrue(provenance.is_active); self.assertEqual(provenance.amount, 50)

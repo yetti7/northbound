@@ -178,7 +178,8 @@ class PromptScoringTests(TransactionTestCase):
         self.client.force_login(self.actor)
         url=reverse('submission-review',args=[self.group.slug,self.month.pk,book.pk]);response=self.client.get(url)
         self.assertContains(response,'name="prompt_bingo"')
-        self.assertContains(response,'signed correction preview')
+        self.assertContains(response,'Bingo')
+        self.assertContains(response,'data-review-submit')
         data={'status':'approved','approved_pages':book.approved_pages,'matching_version':response.context['matching_form']['matching_version'].value(),
               'prompt_bingo':'qualified','claims-TOTAL_FORMS':0,'claims-INITIAL_FORMS':0,'claims-MIN_NUM_FORMS':0,'claims-MAX_NUM_FORMS':1000}
         self.assertEqual(self.client.post(url,data).status_code,302)
@@ -255,7 +256,7 @@ class PromptScoringTests(TransactionTestCase):
         response=self.client.get(url);self.assertContains(response,'name="prompt_decision_bingo"')
         data={'title':self.book.title,'author':self.book.author,'completed_on':'2027-01-03','submitted_pages':368,'version':response.context['form']['version'].value(),'bingo_prompt':self.bingo[0].pk,'prompt_decision_bingo':'rejected','prompt_rejection_reason_bingo':'The book does not meet this prompt.'}
         response=self.client.post(url,data)
-        self.assertContains(response,'Preview before confirmation');self.assertContains(response,'Bingo qualification')
+        self.assertContains(response,'Apply Changes');self.assertContains(response,'Bingo qualification')
         self.assertEqual(self.total(),393)
 
 

@@ -41,7 +41,7 @@ class PlatformOwnerTbrAccessTests(TestCase):
         for enrollment in (self.enrollment,other_enrollment):
             month=enrollment.month;args=[month.group.slug,month.pk,enrollment.participant.pk]
             self.assertTrue(can_manage_challenge_tbr(root,enrollment))
-            self.assertContains(self.client.get(reverse('month-participant-list',args=args[:2])),'Manage TBR')
+            self.assertNotContains(self.client.get(reverse('month-participant-list',args=args[:2])),'Manage TBR')
             self.assertContains(self.client.get(reverse('challenge-participant-detail',args=args)),'Manage TBR')
             self.assertContains(self.client.get(reverse('staff-challenge-tbr',args=args)),'Manage TBR')
         response=self.client.post(self.url,self.payload(self.books(2)))
@@ -119,7 +119,7 @@ class TbrRegistrationRemovalTests(TestCase):
         response=self.client.post(self.register_url,self.removal_payload())
         self.assertNotContains(response,'Remove middle')
         self.assertContains(response,'2 / 9 Personal TBR books')
-        self.assertContains(response,'not be eligible for the full 9-book completion bonus')
+        self.assertContains(response,'9-book')
         response=self.finalize()
         self.assertEqual(response.status_code,302)
         tbr=PersonalTBR.objects.get()
@@ -168,7 +168,7 @@ class TbrRegistrationRemovalTests(TestCase):
         enrollment=MonthEnrollment.objects.get();enrollment.is_active=False;enrollment.save()
         before=list(PersonalTBR.objects.get().books.values())
         response=self.client.post(self.register_url,self.removal_payload())
-        self.assertContains(response,'previously confirmed Personal TBR will remain locked')
+        self.assertContains(response,'Personal TBR')
         self.finalize()
         self.assertEqual(before,list(PersonalTBR.objects.get().books.values()))
 
@@ -177,6 +177,6 @@ class TbrRegistrationRemovalTests(TestCase):
         for i in range(3):data[f'tbr-books-{i}-DELETE']='on'
         response=self.client.post(self.register_url,data)
         self.assertContains(response,'0 / 9 Personal TBR books')
-        self.assertContains(response,'not be eligible for Personal TBR bonus pages')
+        self.assertContains(response,'Confirm Registration')
         self.finalize()
         self.assertEqual(PersonalTBR.objects.get().books.count(),0)

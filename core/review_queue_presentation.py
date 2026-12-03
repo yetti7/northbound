@@ -3,7 +3,7 @@ from .models import TeamAssignment, MonthEnrollment
 from .identity import public_name
 
 
-def grouped_queue(month, submissions, immersive_requests, photos):
+def grouped_queue(month, submissions, immersive_requests, photos, corrections=()):
     books={}
     for book in submissions:
         types=[]
@@ -16,6 +16,10 @@ def grouped_queue(month, submissions, immersive_requests, photos):
         book=claim.submission
         row=books.setdefault(book.pk,{'kind':'book','book':book,'member':book.participant,'types':[],'immersive':[]})
         row['types'].append(('Immersive Reading',1));row['immersive'].append(claim)
+    for item in corrections:
+        book=item.submission
+        row=books.setdefault(book.pk,{'kind':'book','book':book,'member':book.participant,'types':[],'immersive':[]})
+        row['types'].append(('Correction · '+item.get_domain_display(),1))
     rows=list(books.values())+[{'kind':'photo','photo':p,'member':p.participant,'types':[('Scavenger Hunt photo',1)]} for p in photos]
     ids={row['member'].pk for row in rows}
     assignments={}

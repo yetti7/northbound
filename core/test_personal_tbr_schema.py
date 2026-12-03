@@ -24,6 +24,10 @@ from .personal_tbr import confirm_personal_tbr, replace_draft_personal_tbr
 
 class PersonalTbrSchemaTests(TestCase):
     def setUp(self):
+        from unittest.mock import patch
+        from datetime import datetime, timezone as utc
+        clock=patch('django.utils.timezone.now',return_value=datetime(2026,8,1,tzinfo=utc.utc))
+        clock.start();self.addCleanup(clock.stop)
         User = get_user_model()
         self.host_user = User.objects.create_user("tbr-host")
         self.reader_user = User.objects.create_user("tbr-reader")
@@ -38,7 +42,7 @@ class PersonalTbrSchemaTests(TestCase):
             name="September TBR",
             starts_on=date(2026, 9, 1),
             ends_on=date(2026, 9, 30),
-            status=ChallengeMonth.Status.DRAFT,
+            status=ChallengeMonth.Status.UPCOMING,
         )
         ChallengeStaffAssignment.objects.create(
             month=self.month, membership=self.host, role=ChallengeStaffAssignment.Role.HOST
@@ -113,7 +117,7 @@ class PersonalTbrSchemaTests(TestCase):
         self.assertEqual(PersonalTBR.objects.count(), 2)
 
     def test_same_reader_may_have_a_different_tbr_in_another_challenge(self):
-        other_month = ChallengeMonth.objects.create(group=self.group, name="October TBR")
+        other_month = ChallengeMonth.objects.create(group=self.group, name="October TBR", status="upcoming", starts_on=date(2026,10,1), ends_on=date(2026,10,31))
         other_enrollment = MonthEnrollment.objects.create(month=other_month, participant=self.reader)
         first = replace_draft_personal_tbr(enrollment=self.enrollment, books=[self.book(1, "Shared")])
         second = replace_draft_personal_tbr(enrollment=other_enrollment, books=[self.book(1, "Shared")])

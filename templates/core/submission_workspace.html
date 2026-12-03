@@ -1,13 +1,18 @@
 {% extends 'base.html' %}{% load static navigation %}
 {% block title %}Submission Management · {{ submission.title }}{% endblock %}
 {% block content %}
-<div class="submission-workspace" data-submission-workspace>
+<div class="submission-workspace{% if workspace.active == 'review' %} audit-workspace{% endif %}" data-submission-workspace>
+{% if workspace.active == 'review' %}
+<header class="workspace-heading"><p class="eyebrow">{{ month.name }} · {{ workspace.submission.participant.user.public_name }}{% if workspace.team %} · {{ workspace.team.name }}{% endif %}</p><h1>Book Audit</h1></header>
+<section class="card audit-summary" aria-label="Submission summary"><div><h2>{{ workspace.submission.title }}</h2><p>{{ workspace.submission.author }} · {{ workspace.submission.get_book_format_display }}</p>{% include "core/includes/book_reference_links.html" with submission=workspace.submission %}</div><div><span class="pill">{{ workspace.submission.get_status_display }}</span><p>Recorded Pages <strong>{{ workspace.submission.submitted_pages }}</strong> · Approved Pages <strong>{{ workspace.submission.approved_pages|default_if_none:"Pending" }}</strong></p><p>{{ workspace.submission.bonus_pages }} bonus · {{ workspace.submission.final_scored_pages|default_if_none:"Pending" }} scored</p></div></section>
+{% else %}
 <header class="workspace-heading"><p class="eyebrow">{{ month.name }}</p><h1>Submission Management</h1>{% if not logical_parent_url %}<a class="button secondary" href="{{ month.get_absolute_url }}">Back to Challenge</a>{% endif %}</header>
 <section class="workspace-summary card" aria-label="Submission summary">{% with submission=workspace.submission %}
 <div class="workspace-cover">{% include 'core/includes/book_cover.html' with image_url=submission.catalog_book.cover_url title=submission.title %}</div>
 <div><h2>{% include 'core/includes/submission_title.html' %}</h2><p>{{ submission.author }}</p><p>{{ submission.participant.user.public_name }} · {% if workspace.team %}{{ workspace.team.name }}{% else %}No current Team{% endif %}</p><span class="pill">{% if submission.is_removed %}Voided{% else %}{{ submission.get_status_display }}{% endif %}</span></div>
-<div class="workspace-summary-facts"><p>{{ submission.get_book_format_display }} · {% if submission.approved_pages != None %}{{ submission.approved_pages }} approved{% else %}{{ submission.submitted_pages }} submitted{% endif %} pages</p>{% for group in workspace.groups %}<p>{{ group.label }}: <strong>{{ group.status }}</strong></p>{% endfor %}{% if workspace.immersive.readable %}{% if month.immersive_enabled or workspace.immersive.claims %}<p>Immersive Reading: {% for claim in workspace.immersive.claims %}{% if forloop.first %}{{ claim.get_status_display }}{% endif %}{% empty %}No request{% endfor %}</p>{% endif %}{% endif %}</div>
+<div class="workspace-summary-facts">{% include "core/includes/book_reference_links.html" %}<p>{{ submission.get_book_format_display }} · {% if submission.approved_pages != None %}{{ submission.approved_pages }} approved{% else %}{{ submission.submitted_pages }} submitted{% endif %} pages</p>{% for group in workspace.groups %}<p>{{ group.label }}: <strong>{{ group.status }}</strong></p>{% endfor %}{% if workspace.immersive.readable %}{% if month.immersive_enabled or workspace.immersive.claims %}<p>Immersive Reading: {% for claim in workspace.immersive.claims %}{% if forloop.first %}{{ claim.get_status_display }}{% endif %}{% empty %}No request{% endfor %}</p>{% endif %}{% endif %}</div>
 {% endwith %}</section>
+{% endif %}
 <nav class="workspace-navigation" aria-label="Submission management sections">{% for item in workspace.navigation %}<a href="{{ item.url }}"{% if item.key == workspace.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
 <div class="workspace-content" id="workspace-{{ workspace.active }}">{% block workspace_content %}{% endblock %}</div>
 </div><link rel="stylesheet" href="{% static 'css/submission_workspace.css' %}?v=1"><script src="{% static 'js/submission_workspace.js' %}?v=1" defer></script>

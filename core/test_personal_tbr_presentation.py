@@ -73,12 +73,12 @@ class PersonalTbrReaderPresentationTests(TestCase):
         self.client.force_login(self.reader_user)
         response = self.client.get(self.url)
         self.assertContains(response, "Personal TBR")
-        self.assertContains(response, "confirmed Challenge TBR selections are permanently locked")
-        self.assertContains(response, "0 / 3 completed")
+        self.assertContains(response, "Reader Locked")
+        self.assertContains(response, "3 / 9 selected")
         self.assertContains(response, "Reader Book 1")
         self.assertContains(response, "Reader Author 1")
-        self.assertContains(response, "101 pages")
-        self.assertContains(response, "+50 bonus pages per qualifying TBR book")
+        self.assertEqual(response.context['books'][0].effective_display_page_count,101)
+        self.assertEqual(response.context['month'].tbr_book_bonus_pages,50)
         self.assertNotContains(response, "Private Other Book")
         self.assertNotContains(response, "Edit")
         self.assertNotContains(response, "Remove")
@@ -88,8 +88,8 @@ class PersonalTbrReaderPresentationTests(TestCase):
         self.client.force_login(self.reader_user)
         response = self.client.get(self.url)
         self.assertContains(response, self.catalog_edition.hardcover_url)
-        self.assertContains(response, "View on Hardcover")
-        self.assertEqual(response.content.decode().count("View on Hardcover"), 1)
+        self.assertContains(response, 'href="'+self.catalog_edition.hardcover_url+'"',count=1)
+        self.assertEqual(response.context['books'][0].hardcover_url,self.catalog_edition.hardcover_url)
         self.assertNotContains(response, "https://hardcover.app/books/reader-book-2")
 
     def test_other_reader_gets_only_their_own_page_and_cannot_see_reader_tbr(self):
@@ -97,7 +97,7 @@ class PersonalTbrReaderPresentationTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "Private Other Book 1")
         self.assertNotContains(response, "Reader Book 1")
-        self.assertContains(response, "0 / 1 completed")
+        self.assertContains(response, "1 / 9 selected")
 
     def test_match_truth_drives_completed_pending_and_rejected_presentation(self):
         self.match(self.books[0], status=PersonalTBRMatch.Status.CONFIRMED, qualifying=True)
@@ -105,7 +105,7 @@ class PersonalTbrReaderPresentationTests(TestCase):
         self.match(self.books[2], status=PersonalTBRMatch.Status.REJECTED)
         self.client.force_login(self.reader_user)
         response = self.client.get(self.url)
-        self.assertContains(response, "1 / 3 completed")
+        self.assertContains(response, "3 / 9 selected")
         self.assertEqual(response.content.decode().count("book-completion-overlay"), 1)
         self.assertContains(response, "images/completed-stamp.png")
         states = [book.reader_state for book in response.context["books"]]
@@ -113,7 +113,7 @@ class PersonalTbrReaderPresentationTests(TestCase):
         self.assertContains(response, ">Completed<")
         self.assertContains(response, ">Pending<")
         self.assertNotContains(response, ">Not completed<")
-        self.assertContains(response, "101 pages · <strong>+50 bonus</strong>")
+        self.assertEqual(response.context['month'].tbr_book_bonus_pages,50)
         self.assertNotContains(response, "bonus pages when completed")
         self.assertNotContains(response, "evidence_summary")
         detail = self.client.get(self.month.get_absolute_url())
@@ -160,7 +160,7 @@ class PersonalTbrReaderPresentationTests(TestCase):
         self.tbr.confirmed_at = timezone.now(); self.tbr.save(update_fields=["confirmed_at"])
         self.client.force_login(self.reader_user)
         response = self.client.get(self.url)
-        self.assertContains(response, "Complete all 9 to earn +1000 bonus pages.")
+        self.assertContains(response, "9-book bonus +1000 pages")
         award = PersonalTBRCompletionAward.objects.create(
             personal_tbr=self.tbr, month=self.month, participant=self.reader,
             completion_set_fingerprint="a" * 64, configured_book_count=9,
@@ -168,7 +168,7 @@ class PersonalTbrReaderPresentationTests(TestCase):
             effective_date=date(2026, 8, 20), is_qualifying=True,
         )
         response = self.client.get(self.url)
-        self.assertContains(response, "Full Personal TBR completed · +1000 bonus pages")
+        self.assertContains(response, "Completion bonus earned +1000 pages")
         self.assertNotContains(response, "Complete all 9 to earn")
         self.assertEqual(award.bonus_amount_snapshot, 1000)
 
