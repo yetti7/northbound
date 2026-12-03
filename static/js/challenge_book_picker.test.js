@@ -18,7 +18,8 @@ class Element {
   querySelectorAll() {return this.cards;}
 }
 const inputs = {};
-for (const name of ['selected_botm','selected_tbr','botm_token','tbr_token','catalog_selection','title','author','submitted_pages','reference_url']) inputs[name] = new Element();
+for (const name of ['selected_botm','selected_tbr','botm_token','tbr_token','botm_choice','tbr_choice','catalog_selection','title','author','submitted_pages','reference_url']) inputs[name] = new Element();
+for (const name of ['botm_choice','tbr_choice']) inputs[name].selectedOptions=[{dataset:{}}];
 const form = new Element(); form.elements = {namedItem:name => inputs[name]};
 function group(domain) {
   const element = new Element({selectionGroup:domain});

@@ -11,7 +11,7 @@ from .models import (
     ImmersiveRequest, RegistrationAgreementAcceptance, AuditEvent, BookSubmission, BotmBook, BotmCompletionAward,
     BotmCompletionAwardBook, BotmMatch, ChallengeMonth,
     ChallengeSignupAnswer, ChallengeSignupQuestion, ChallengeStaffAssignment,
-    Game, GameRewardApplication, GameRewardRecipient, Membership,
+    Game, GameRewardApplication, GameRewardRecipient, TeamGameCredit, Membership,
     ModifierProvenance, MonthEnrollment, MonthTheme, PersonalTBR,
     PersonalTBRBook, PersonalTBRCompletionAward,
     PersonalTBRCompletionAwardBook, PersonalTBRMatch, ProgressCheckpoint,
@@ -49,6 +49,7 @@ def challenge_purge_impact(month):
         ("Games", Game.objects.filter(month=month).count()),
         ("Game reward applications", GameRewardApplication.objects.filter(game__month=month).count()),
         ("Game reward recipients", GameRewardRecipient.objects.filter(application__game__month=month).count()),
+        ("Direct Team Game credits",TeamGameCredit.objects.filter(application__game__month=month).count()),
         ("Modifier provenance", ModifierProvenance.objects.filter(month=month).count()),
         ("Progress checkpoints", ProgressCheckpoint.objects.filter(month=month).count()),
         ("Checkpoint results", ProgressCheckpointResult.objects.filter(checkpoint__month=month).count()),
@@ -88,6 +89,8 @@ def purge_challenge(*, month, recovery_request, fail_after_step=None):
         remove("checkpoint_results", ProgressCheckpointResult.objects.filter(checkpoint__month=locked))
         remove("checkpoints", ProgressCheckpoint.objects.filter(month=locked))
         remove("game_recipients", GameRewardRecipient.objects.filter(application__game__month=locked))
+        remove("team_game_credits",TeamGameCredit.objects.filter(application__game__month=locked))
+        GameRewardApplication.objects.filter(game__month=locked).update(replaces=None)
         remove("game_applications", GameRewardApplication.objects.filter(game__month=locked))
         remove("modifier_provenance", ModifierProvenance.objects.filter(month=locked))
         remove("tbr_award_books", PersonalTBRCompletionAwardBook.objects.filter(award__month=locked))

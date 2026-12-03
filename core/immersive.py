@@ -55,8 +55,9 @@ def _book_eligible(submission, *, earned=False):
 
 
 def _staff(actor, submission):
-    if submission.month.status not in {'active', 'finalizing', 'completed'}:
-        raise PermissionDenied('Existing requests may be reviewed only in Active, Finalizing or Completed Challenges.')
+    from .permissions import staff_correction_window
+    if not staff_correction_window(actor,submission.month):
+        raise PermissionDenied('This Challenge is outside your correction authority.')
     member = membership_for(actor, submission.month.group)
     oversight = bool(member and member.role == Membership.Role.OWNER)
     if not (host_scope_allows_reader(actor, submission.month, submission.participant_id)
@@ -135,8 +136,6 @@ def review_immersive(*, request, actor, decision, reason=''):
     if decision == 'revoked':
         if request.status != 'approved':
             raise ValidationError('Only an approved award may be revoked.')
-        if not reason.strip():
-            raise ValidationError('Enter a revocation reason.')
         request.revoked_by, request.revoked_at, request.revocation_reason = actor, timezone.now(), reason.strip()
         request.is_active = False
     else:
@@ -153,6 +152,7 @@ def review_immersive(*, request, actor, decision, reason=''):
         request.reviewed_by, request.reviewed_at, request.review_reason = actor, timezone.now(), reason.strip()
     request.status = decision
     request.save()
+    if submission.month.status=='archived':synchronize_awards(submission,correction_actor=actor)
     from .scoring import refresh_submission_score
     refresh_submission_score(submission)
     request.refresh_from_db()
@@ -182,7 +182,7 @@ def withdraw_immersive(*, request, actor, reason=''):
 
 
 @transaction.atomic
-def synchronize_awards(submission, *, earned_only=False, restore_earned=False, late_only=False):
+def synchronize_awards(submission, *, earned_only=False, restore_earned=False, late_only=False, correction_actor=None):
     """Called inside score refresh's transaction; does not recurse into scoring.
 
     Only Immersive provenance can have its rate-derived amount recalculated.
@@ -190,7 +190,8 @@ def synchronize_awards(submission, *, earned_only=False, restore_earned=False, l
     """
     submission = _submission(submission)
     if submission.month.status == 'archived' and not earned_only:
-        return
+        if correction_actor is None:return
+        _staff(correction_actor,submission)
     for request in ImmersiveRequest.objects.select_for_update().filter(submission=submission).exclude(status='pending'):
         request.submission = submission
         late = not earned_only and request.status == "approved" and _late_request_eligible(request)
@@ -248,7 +249,7 @@ def pending_review_requests(*, month):
         submission__participant__is_active=True, submission__participant__user__is_active=True,
         submission__participant__month_enrollments__month=month,
         submission__participant__month_enrollments__is_active=True)
-    if month.status not in {"active", "finalizing", "completed"}:
+    if month.status not in {"active", "finalizing", "completed", "archived"}:
         return query.none()
     return query.distinct()
 
@@ -261,7 +262,8 @@ def review_queue_requests(*, actor, month):
     the normal book-review queue or changing its lifecycle permissions.
     """
     query = pending_review_requests(month=month)
-    if not actor.is_authenticated or not actor.is_active or month.status not in {'active', 'finalizing', 'completed'}:
+    from .permissions import staff_correction_window
+    if not staff_correction_window(actor,month):
         return query.none()
     member = membership_for(actor, month.group)
     oversight = bool(member and member.role == Membership.Role.OWNER)

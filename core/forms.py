@@ -812,9 +812,19 @@ class ChallengeRegistrationSettingsForm(forms.ModelForm):
 
 
 class ChallengeTbrSettingsForm(forms.ModelForm):
+    bingo_tbr_exclusive=forms.TypedChoiceField(label='Bingo and Personal TBR',
+        choices=[('True','Exclusive'),('False','Non-exclusive')],coerce=lambda value:value=='True',
+        help_text='Exclusive: one qualification per book. Non-exclusive: both may qualify independently. Earned credit is preserved.')
+
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        if self.is_bound and self.add_prefix('bingo_tbr_exclusive') not in self.data:
+            self.data=self.data.copy()
+            self.data[self.add_prefix('bingo_tbr_exclusive')]=str(self.instance.bingo_tbr_exclusive)
+
     class Meta:
         model = ChallengeMonth
-        fields = ("tbr_enabled", "tbr_book_bonus_pages", "tbr_completion_bonus_pages")
+        fields = ("tbr_enabled", "tbr_book_bonus_pages", "tbr_completion_bonus_pages", "bingo_tbr_exclusive")
         labels = {
             "tbr_enabled": "Enable Personal TBR",
             "tbr_book_bonus_pages": "Per-book TBR Bonus Pages",
@@ -1131,6 +1141,7 @@ class StaffTbrBookEditForm(forms.Form):
 
 
 class StaffChallengeTbrBookForm(PersonalTbrRegistrationBookForm):
+    allow_identity_changes = False
     existing_selection = forms.CharField(required=False, widget=forms.HiddenInput())
 
     def __init__(self, *args, enrollment_id, **kwargs):
@@ -1147,7 +1158,7 @@ class StaffChallengeTbrBookForm(PersonalTbrRegistrationBookForm):
                 book = PersonalTBRBook.objects.get(pk=data["book"], personal_tbr__enrollment_id=self.enrollment_id)
             except (signing.BadSignature, KeyError, TypeError, PersonalTBRBook.DoesNotExist):
                 raise forms.ValidationError("The saved selection has changed. Reload this TBR.")
-            if any(cleaned.get(field) != getattr(book, field) for field in ("title_snapshot", "author_snapshot")):
+            if not self.allow_identity_changes and any(cleaned.get(field) != getattr(book, field) for field in ("title_snapshot", "author_snapshot")):
                 raise forms.ValidationError("Use Edit Book to correct the title or author of an existing selection.")
             if all(cleaned.get(field) == getattr(book, field) for field in (
                 "title_snapshot", "author_snapshot", "page_count_snapshot",
@@ -1169,6 +1180,22 @@ class BaseStaffChallengeTbrBookFormSet(BasePersonalTbrRegistrationBookFormSet):
 StaffChallengeTbrBookFormSet = formset_factory(
     StaffChallengeTbrBookForm, formset=BaseStaffChallengeTbrBookFormSet,
     extra=9, can_delete=True, can_order=True, max_num=9, validate_max=True,
+)
+
+
+class ReaderChallengeTbrBookForm(StaffChallengeTbrBookForm):
+    allow_identity_changes = True
+
+
+ReaderChallengeTbrBookFormSet = formset_factory(
+    ReaderChallengeTbrBookForm, formset=BaseStaffChallengeTbrBookFormSet,
+    extra=9, can_delete=True, can_order=True, max_num=9, validate_max=True,
+)
+
+
+ReaderTbrEntryFormSet = formset_factory(
+    ReaderChallengeTbrBookForm, formset=BaseStaffChallengeTbrBookFormSet,
+    extra=1, can_delete=True, can_order=True, max_num=1, validate_max=True,
 )
 
 
@@ -1202,8 +1229,10 @@ class MonthThemeForm(forms.ModelForm):
 class GameForm(forms.ModelForm):
     class Meta:
         model = Game
-        fields = ("name", "starts_at", "ends_at", "advertised_bonus_pages")
+        fields = ("name", "starts_at", "ends_at", "advertised_bonus_pages", "hide_until_opening", "hide_after_closing")
         labels = {
+            "hide_until_opening": "Hide Until Opening",
+            "hide_after_closing": "Hide After Closing",
             "starts_at": "Starts At",
             "ends_at": "Ends At",
             "advertised_bonus_pages": "Maximum Bonus Pages",
@@ -1309,9 +1338,10 @@ class GameRewardApplyForm(forms.Form):
     amount = forms.IntegerField(min_value=1, label="Amount")
     target_type = forms.ChoiceField(
         choices=(
-            (GameRewardApplication.TargetType.READER, "Individual"),
-            (GameRewardApplication.TargetType.TEAM, "Team"),
-            (GameRewardApplication.TargetType.CHALLENGE, "Challenge-wide"),
+            (GameRewardApplication.TargetType.TEAM_DIRECT, "Assign to Team"),
+            (GameRewardApplication.TargetType.READER, "Assign to Individual"),
+            (GameRewardApplication.TargetType.TEAM, "Assign to Team Members"),
+            (GameRewardApplication.TargetType.CHALLENGE, "Assign to Challenge Members"),
         ),
         label="Apply To",
     )
@@ -1368,7 +1398,7 @@ class GameRewardApplyForm(forms.Form):
                 self.add_error("target_participant", "Select a Reader.")
             if team:
                 self.add_error("target_team", "Do not select a Team for an Individual reward.")
-        elif target_type == GameRewardApplication.TargetType.TEAM:
+        elif target_type in {GameRewardApplication.TargetType.TEAM,GameRewardApplication.TargetType.TEAM_DIRECT}:
             if not team:
                 self.add_error("target_team", "Select a Team.")
             if participant:
@@ -1897,9 +1927,9 @@ class SubmissionCorrectionForm(BookSubmissionForm):
     association_mode = forms.ChoiceField(choices=[('update', 'Associate and Update'), ('only', 'Associate Only')],
         required=False, initial='update', help_text='Associate Only preserves existing titles, pages, matching awards and scoring. It cannot be combined with other corrections.')
     preview_token = forms.CharField(required=False, widget=forms.HiddenInput())
-    confirm_approved = forms.BooleanField(required=False, label='Confirm changes to this approved submission and its displayed scoring impact')
-    confirm_work = forms.BooleanField(required=False, label='Confirm association with a different Hardcover work')
-    confirm_theme_removal = forms.BooleanField(required=False,
+    confirm_approved = forms.BooleanField(required=False, widget=forms.HiddenInput(), label='Confirm changes to this approved submission and its displayed scoring impact')
+    confirm_work = forms.BooleanField(required=False, widget=forms.HiddenInput(), label='Confirm association with a different Hardcover work')
+    confirm_theme_removal = forms.BooleanField(required=False, widget=forms.HiddenInput(),
         label='Confirm removal of existing Theme claims',
         help_text='Required only when removing an existing selection, including one cleared by a date change. Claim history is retained; applicable scores may change.')
     version = forms.CharField(widget=forms.HiddenInput())
@@ -1961,10 +1991,6 @@ class SubmissionCorrectionForm(BookSubmissionForm):
         for theme in cleaned.get('themes') or []:
             if completed and not theme.starts_on <= completed <= theme.ends_on:
                 self.add_error('themes', f'{theme.name} only applies from {theme.starts_on} through {theme.ends_on}.')
-        if 'themes' in cleaned:
-            removed = self.original_theme_ids - {theme.pk for theme in cleaned['themes']}
-            if removed and not cleaned.get('confirm_theme_removal'):
-                self.add_error('confirm_theme_removal', 'Confirm removal of existing Theme claims before saving, or restore the selections/date.')
         return cleaned
 
     def correction_changes(self):
@@ -2112,6 +2138,54 @@ class ThemeClaimReviewForm(forms.ModelForm):
     class Meta:
         model = ThemeClaim
         fields = ("status","rejection_reason")
+
+
+class BookAuditReviewForm(SubmissionReviewForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.original_pages = self.instance.approved_pages
+        self.fields['status'].widget = forms.RadioSelect()
+        if self.original_status == 'pending' and self.data.get(self.add_prefix('status')) == 'pending':
+            self.data = self.data.copy()
+            self.data[self.add_prefix('status')] = ''
+        choices = list(self.fields['status'].choices)
+        self.fields['status'].choices = [('', 'Leave unchanged')] + [(v, label) for v, label in choices if v and v != self.original_status]
+        self.fields['status'].required = False
+        self.initial['status'] = ''
+
+    def clean_status(self):
+        return self.cleaned_data.get('status') or self.original_status
+
+
+    def clean(self):
+        data = super().clean()
+        if data.get('status') != 'approved':
+            data['approved_pages'] = self.original_pages
+        return data
+
+
+class BookAuditThemeForm(ThemeClaimReviewForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.original_status == 'pending' and self.data.get(self.add_prefix('status')) == 'pending':
+            self.data = self.data.copy()
+            self.data[self.add_prefix('status')] = ''
+        self.fields['status'].widget = forms.RadioSelect()
+        self.fields['status'].choices = [
+            ('', 'Leave unchanged'), ('approved', 'Approve qualification'), ('rejected', 'Reject qualification')]
+        self.fields['status'].required = False
+        self.initial['status'] = ''
+
+    def clean_status(self):
+        return self.cleaned_data.get('status') or self.original_status
+
+    def clean(self):
+        data = super().clean()
+        if data.get('status') == 'rejected' and self.original_status != 'rejected':
+            from .reader_rejections import validate_reason
+            try: data['rejection_reason'] = validate_reason(data.get('rejection_reason', ''))
+            except ValidationError as exc: self.add_error('rejection_reason', exc)
+        return data
 
 
 class ImmersiveSubmissionForm(BookSubmissionForm):

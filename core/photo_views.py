@@ -47,7 +47,7 @@ def photo_create(request, group_slug, month_pk):
     if request.method=='POST' and form.is_valid():
         try:
             photo=create_photo_submission(month_id=month.pk,actor=request.user,prompt_id=form.cleaned_data['prompt'].pk,
-                reader_confirmed=form.cleaned_data['reader_confirmed'],discord_message_url=form.cleaned_data['discord_message_url'],replacement_notice=form.cleaned_data.get('replacement_notice'))
+                discord_message_url=form.cleaned_data['discord_message_url'],replacement_notice=form.cleaned_data.get('replacement_notice'))
         except ValidationError as exc:form.add_error(None,' '.join(exc.messages))
         else:
             messages.success(request,'Your Scavenger Hunt Photo submission is Pending review. No points have been awarded.')
@@ -128,7 +128,9 @@ def photo_review(request, group_slug, month_pk, pk):
             else:
                 messages.success(request,'Photo '+('approved and Scavenger Hunt credit recorded.' if form.cleaned_data['decision']=='approved' else 'rejected. The prompt reservation has been released.'))
                 return redirect('review-queue',group_slug=group_slug,month_pk=month_pk)
-    return render(request,'core/photo_review.html',{'month':month,'photo':photo,'form':form,'review_pending':photo.status=='pending'})
+    from .photo_actions import can_correct_photo
+    return render(request,'core/photo_review.html',{'month':month,'photo':photo,'form':form,
+        'can_correct':can_correct_photo(request.user,photo),'review_pending':photo.status=='pending'})
 
 
 @login_required

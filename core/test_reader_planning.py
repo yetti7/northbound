@@ -229,79 +229,42 @@ class ChallengeParticipantsPlanningViewTests(TestCase):
     def url(self):
         return reverse("month-participant-list", kwargs={"group_slug": self.group.slug, "month_pk": self.current.pk})
 
-    def test_authorized_owner_sees_planning_data_inline_registration_and_profile_link(self):
+    def test_authorized_owner_sees_compact_registration_and_profile_link(self):
         self.client.force_login(self.owner_user)
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Avg Pages")
-        self.assertContains(response, "history-reader")
-        self.assertContains(response, "250")
-        self.assertNotContains(response, "Favorite snack?")
-        self.assertNotContains(response, "Popcorn")
-        self.assertContains(response, reverse("challenge-participant-detail", kwargs={"group_slug": self.group.slug, "month_pk": self.current.pk, "pk": self.reader.pk}))
-        self.assertContains(response, "participant-planning-mobile")
-        self.assertContains(response, "Edit Team")
-        self.assertNotContains(response, ">Remove<")
+        response=self.client.get(self.url)
+        self.assertEqual(response.status_code,200)
+        self.assertNotContains(response,'Avg Pages');self.assertNotContains(response,'Favorite snack?')
+        self.assertNotContains(response,'Popcorn');self.assertContains(response,'Correct Registration')
+        self.assertContains(response,reverse('challenge-participant-detail',kwargs={'group_slug':self.group.slug,'month_pk':self.current.pk,'pk':self.reader.pk}))
+        self.assertContains(response,'data-team-select');self.assertNotContains(response,'>Remove<')
 
     def test_host_keeps_roster_controls(self):
-        self.client.force_login(self.host_user)
-        response = self.client.get(self.url)
-        self.assertContains(response, "Edit Team")
-        self.assertContains(response, "Remove")
-        self.assertNotContains(response, "View Registration")
-        self.assertNotContains(response, "Open registration detail")
+        self.client.force_login(self.host_user);response=self.client.get(self.url)
+        self.assertContains(response,'data-team-select');self.assertContains(response,'Remove')
+        self.assertNotContains(response,'Edit Team');self.assertNotContains(response,'Manage TBR')
 
-    def test_delegated_moderator_has_planning_visibility_without_host_controls(self):
-        self.client.force_login(self.moderator_user)
-        response = self.client.get(self.url)
-        self.assertContains(response, "Avg Pages")
-        self.assertNotContains(response, "View Registration")
-        self.assertNotContains(response, "Edit Team")
-        self.assertNotContains(response, ">Remove<")
+    def test_delegated_moderator_has_compact_visibility_without_host_controls(self):
+        self.client.force_login(self.moderator_user);response=self.client.get(self.url)
+        self.assertNotContains(response,'Avg Pages');self.assertNotContains(response,'data-team-select')
+        self.assertNotContains(response,'>Remove<')
 
-    def test_planning_and_discord_are_scoped_separately_from_registration(self):
-        profile = UserProfile.objects.get(user=self.new_user)
-        profile.discord_username = "unassigned-private-discord"
-        profile.save(update_fields=["discord_username"])
-        for user, staff_access, challenge_wide in (
-            (self.ordinary_user, False, False),
-            (self.floater_user, True, True),
-            (self.leader_user, True, False),
-        ):
-            with self.subTest(user=user.username):
-                self.client.force_login(user)
-                response = self.client.get(self.url)
-                self.assertEqual(response.status_code, 200)
-                if staff_access:
-                    self.assertContains(response, "Avg Pages")
-                    self.assertContains(response, "history-reader")
-                else:
-                    self.assertNotContains(response, "Avg Pages")
-                    self.assertContains(response, "history-reader")
-                    self.assertNotContains(response, 'data-discord="history-reader"')
-                if challenge_wide:
-                    self.assertContains(response, "unassigned-private-discord")
-                else:
-                    self.assertContains(response, "unassigned-private-discord")
-                    self.assertNotContains(response, 'data-discord="unassigned-private-discord"')
-                self.assertNotContains(response, "Favorite snack?")
-                self.assertNotContains(response, "View Registration")
-                if challenge_wide:
-                    self.assertContains(response, "Edit Team")
-                else:
-                    self.assertNotContains(response, "Edit Team")
+    def test_search_details_and_team_changes_keep_existing_scope(self):
+        profile=UserProfile.objects.get(user=self.new_user);profile.discord_username='unassigned-private-discord';profile.save(update_fields=['discord_username'])
+        for user,challenge_wide in ((self.ordinary_user,False),(self.floater_user,True),(self.leader_user,False)):
+            self.client.force_login(user);response=self.client.get(self.url)
+            self.assertEqual(response.status_code,200);self.assertNotContains(response,'Avg Pages')
+            self.assertNotContains(response,'Favorite snack?')
+            if challenge_wide:
+                self.assertContains(response,'data-team-select');self.assertContains(response,'data-search-extra="unassigned-private-discord"')
+            else:
+                self.assertNotContains(response,'data-team-select');self.assertNotContains(response,'data-search-extra="unassigned-private-discord"')
 
-    def test_sorting_supports_planning_fields_and_keeps_na_last(self):
+    def test_sorting_supports_reader_team_and_ignores_removed_planning_columns(self):
         self.client.force_login(self.owner_user)
-        response = self.client.get(self.url, {"sort": "average", "direction": "desc"})
-        enrollments = response.context["enrollments"]
-        self.assertEqual(enrollments[0].participant_id, self.reader.pk)
-        self.assertEqual(
-            {enrollment.participant_id for enrollment in enrollments[1:]},
-            {self.new_reader.pk, self.leader.pk},
-        )
-        response = self.client.get(self.url, {"sort": "team", "direction": "asc"})
-        self.assertEqual(response.context["enrollments"][0].participant_id, self.new_reader.pk)
+        response=self.client.get(self.url,{'sort':'average','direction':'desc'})
+        self.assertEqual(response.context['roster_sort'],'reader')
+        response=self.client.get(self.url,{'sort':'team','direction':'asc'})
+        self.assertEqual(response.context['enrollments'][0].participant_id,self.new_reader.pk)
 
     def test_existing_registration_detail_authority_is_unchanged(self):
         detail_url = reverse(

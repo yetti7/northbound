@@ -176,3 +176,24 @@ against restored credentials—resolve a safe, compatible recovery plan first.
 Northbound cannot roll back Hardcover itself. Restoring Northbound loses local
 changes after the snapshot while remote writes may still exist. Verify local data,
 owner access, keys, media and integration status before reopening the service.
+
+## v1.1.4 to v1.1.5 compatibility
+
+Migrations 0091–0098 introduce durable correction requests, retired TBR entry history,
+Challenge qualification/evidence/visibility settings, direct Team Game credit and
+independent Team Discord delivery/cleanup records. Several operations rebuild SQLite
+tables; the migrations preserve deleted-ID high-water marks, but require temporary
+space and a consistent pre-upgrade backup. They do not recalculate historical scoring.
+
+Do not run v1.1.4 against the upgraded database or reverse populated migrations for
+routine rollback. Retired/replacement entries can share positions, new correction and
+Team credit records would be lost, old constraints may reject new valid rows, and
+Discord claim/cleanup evidence would be discarded. Restore the matching pre-upgrade
+0090 database, media, configuration and keys with its pinned v1.1.4 image instead.
+Preserve the failed upgraded state first. Local changes since the backup are lost;
+remote Discord/Hardcover actions cannot be rolled back by restoring SQLite.
+
+The [v1.1.5 upgrade and rollback procedure](V1_1_5_UPGRADE.md) defines the maintenance,
+backup verification, image pinning, integration holds and post-upgrade checks. All
+production operations require separate authorization; this documentation does not
+execute them or change production integration settings.

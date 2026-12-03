@@ -187,7 +187,7 @@ class PromptFoundationTests(TestCase):
 
     def test_configuration_posts_and_mobile_markup_preserve_all_existing_data(self):
         before=self.protected();self.client.force_login(self.actor)
-        response=self.client.get(self.url());self.assertContains(response,'configuration only')
+        response=self.client.get(self.url());self.assertContains(response,'Bingo Settings')
         self.assertContains(response,'stacked-form standard-form');self.assertContains(response,'Back to Challenge Settings')
         self.assertNotContains(response,'prompt_claims')
         response=self.client.post(self.url(),{'action':'prompt','prompt-version':self.token(),'prompt-number':1,'prompt-description':'Full description with a very long title '*10,'prompt-points':25,'prompt-is_active':'on'})

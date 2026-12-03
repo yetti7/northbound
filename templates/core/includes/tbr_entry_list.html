@@ -1,0 +1,14 @@
+<ul class="tbr-compact-list" aria-label="Selected TBR books">
+{% for book in books %}<li class="tbr-book-row">
+<div class="tbr-row-cover">{% include 'core/includes/book_cover.html' with image_url=book.effective_display_cover_url title=book.effective_display_title state=book.reader_state %}</div>
+<div class="tbr-row-info"><div class="tbr-row-heading"><h2>{% if book.hardcover_url %}<a href="{{ book.hardcover_url }}" target="_blank" rel="noopener noreferrer">{{ book.effective_display_title }}</a>{% else %}{{ book.effective_display_title }}{% endif %}</h2><span class="pill">{% if book.reader_state == 'completed' %}Completed{% elif book.reader_state == 'pending' %}Pending{% else %}Unused{% endif %}</span></div>
+<p>{{ book.effective_display_author }}</p>
+{% if staff_tbr or reader_tbr_editable %}{% if book.entry_block_reason %}<div class="tbr-entry-protection"><span class="pill">Protected</span> {{ book.entry_block_reason }}{% if staff_tbr %} <a href="{% url 'staff-tbr-entry' month.group.slug month.pk participant.pk book.pk 'edit' %}">Review correction options</a>{% endif %}</div>
+{% else %}<div class="tbr-actions">{% if staff_tbr %}
+<a class="button secondary" href="{% url 'staff-tbr-entry' month.group.slug month.pk participant.pk book.pk 'edit' %}" aria-label="Edit {{ book.effective_display_title }}">Edit</a><a class="button secondary" href="{% url 'staff-tbr-entry' month.group.slug month.pk participant.pk book.pk 'replace' %}" aria-label="Replace {{ book.effective_display_title }}">Replace</a><a class="button secondary tbr-danger" href="{% url 'staff-tbr-entry' month.group.slug month.pk participant.pk book.pk 'remove' %}" aria-label="Remove {{ book.effective_display_title }}">Remove</a>
+{% else %}
+<a class="button secondary" href="{% url 'personal-tbr-entry' month.group.slug month.pk book.pk 'edit' %}" aria-label="Edit {{ book.effective_display_title }}">Edit</a><a class="button secondary" href="{% url 'personal-tbr-entry' month.group.slug month.pk book.pk 'replace' %}" aria-label="Replace {{ book.effective_display_title }}">Replace</a><a class="button secondary tbr-danger" href="{% url 'personal-tbr-entry' month.group.slug month.pk book.pk 'remove' %}" aria-label="Remove {{ book.effective_display_title }}">Remove</a>{% endif %}</div>{% endif %}{% endif %}
+{% if book.can_manage_cover %}<a class="tbr-cover-action" href="{% url 'personal-tbr-cover' month.group.slug month.pk book.pk %}" aria-label="Manage cover for {{ book.effective_display_title }}">Cover</a>{% endif %}
+{% include 'core/includes/metadata_refresh_action.html' with compact_refresh=True %}
+</div></li>{% empty %}<li class="empty-state">No books selected.</li>{% endfor %}
+</ul>

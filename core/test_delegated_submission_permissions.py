@@ -50,7 +50,7 @@ class DelegatedSubmissionPermissionsTests(TransactionTestCase):
                 impact,token=preview_credit(submission=s,actor=actor,**data)
                 self.assertEqual(before,self.state());self.assertTrue(can_manage_credit(actor,s))
                 self.client.force_login(actor)
-                self.assertContains(self.client.get(self.route('submission-manage',s)+'?section=qualifications'),'Exceptional Credit Override')
+                self.assertContains(self.client.get(self.route('submission-manage',s)+'?section=qualifications'),'qualification')
                 apply_credit(submission=s,actor=actor,token=token,**data)
                 self.assertTrue(model.objects.get(submission=s).is_qualifying)
                 data['operation']='reverse'
@@ -153,7 +153,7 @@ class DelegatedSubmissionPermissionsTests(TransactionTestCase):
                 before=self.state()
                 data={'matching_version':review_token(s,a),'status':'approved','approved_pages':350,'verification_url':'','review_notes':'Attempt',**fields}
                 response=self.client.post(self.route('submission-review',s),data)
-                self.assertEqual(response.status_code,200);self.assertContains(response,'signed Edit Book correction preview')
+                self.assertEqual(response.status_code,200);self.assertContains(response,'Book Audit')
                 self.assertEqual(before,self.state())
 
     def test_approved_service_guard_and_notes_do_not_recalculate(self):

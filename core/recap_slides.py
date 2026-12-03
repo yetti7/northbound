@@ -1,6 +1,6 @@
 """Presentation-only conversion of already-authorized Chronicle cards to slides."""
 READING = {'entries', 'pages', 'works'}
-POINTS = {'base_pages', 'modifier_pages', 'total_pages', 'team_points'}
+POINTS = {'base_pages', 'modifier_pages', 'total_pages', 'team_points', 'reader_team_points', 'team_game_points', 'competitive_team_points'}
 
 
 def _chunks(items, size):

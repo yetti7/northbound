@@ -31,7 +31,7 @@ class SharedUiConventionTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'class="page-heading page-header"')
-        self.assertContains(response, "navigation-card", count=12)
+        self.assertContains(response, "navigation-card", count=13)
         self.assertContains(response, "Email Settings")
         self.assertContains(response, "summary-card", count=2)
         self.assertNotContains(response, 'class="button primary"')

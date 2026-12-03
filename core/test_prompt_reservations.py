@@ -206,7 +206,10 @@ class PromptReservationTests(TransactionTestCase):
         self.reserve(book,bingo=self.bingo[0].pk)
         match.refresh_from_db();self.assertFalse(match.is_qualifying)
         match.status='confirmed';match.is_qualifying=True
-        with self.assertRaises(ValidationError):match.save()
+        original=match.decision_evidence.copy()
+        match.save()  # Restoration of this same earned qualification is grandfathered.
+        match.refresh_from_db();self.assertEqual(match.decision_evidence,original)
+        self.assertTrue(match.is_qualifying)
         self.assertTrue(AuditEvent.objects.filter(action='submission.credit_reverse').exists())
 
     def test_november_guard_blocks_selectors_service_creation_and_correction(self):

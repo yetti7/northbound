@@ -1,0 +1,9 @@
+{% load tz %}
+<div class="tbr-summary" aria-label="TBR status">
+<div class="tbr-indicators"><span class="pill">Reader {% if reader_tbr_window_open and not tbr_list_block_reason %}{% if staff_tbr or reader_tbr_editable %}Open{% else %}Locked{% endif %}{% else %}Locked{% endif %}</span>
+<span class="pill">{% if personal_tbr.confirmed_at %}Confirmed{% else %}Unconfirmed{% endif %}</span><span>{{ tbr_selected_count|default:0 }} / 9 selected</span>
+{% if personal_tbr_reader.completion_award %}<span>Completion bonus earned +{{ personal_tbr_reader.completion_award.bonus_amount_snapshot }} pages</span>{% elif month.tbr_completion_bonus_pages %}<span>9-book bonus +{{ month.tbr_completion_bonus_pages }} pages</span>{% endif %}</div>
+<p class="tbr-meta">Starts {% if month.starts_at %}{% timezone month.group.timezone %}<time datetime="{{ month.starts_at|date:'c' }}">{{ month.starts_at|date:"M j, Y, g:i A T" }}</time>{% endtimezone %}{% else %}not configured{% endif %}
+{% if personal_tbr.updated_at %} · Updated {% timezone month.group.timezone %}{{ personal_tbr.updated_at|date:"M j, g:i A" }}{% endtimezone %}{% if latest_change.actor %} by {{ latest_change.actor.public_name }}{% endif %}{% endif %}
+<span class="tbr-registration-state"> · Registration {% if month.registration_is_open %}Open{% else %}Closed{% endif %}</span></p>
+</div>

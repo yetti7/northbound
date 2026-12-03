@@ -43,6 +43,9 @@ class PhotoFoundationTests(TestCase):
 
     def setUp(self):
         fixtures.PromptFoundationTests.setUp(self)
+        # These original fixtures exercise link-free Photo behavior, now Optional.
+        ChallengeMonth.objects.filter(pk=self.month.pk).update(scavenger_photo_evidence_required=False)
+        self.month.refresh_from_db()
         self.reader = self.members['reader']
         self.photo_prompt = self.prompt(kind='scavenger', submission_type='photo')
         self.book_prompt = self.prompt(number=2, kind='scavenger')
@@ -73,11 +76,7 @@ class PhotoFoundationTests(TestCase):
         self.assertFalse(ModifierProvenance.objects.exists()); self.assertFalse(PromptCompletion.objects.exists())
         self.assertTrue(AuditEvent.objects.filter(action='scavenger_photo.created', actor=self.reader.user).exists())
 
-    def test_confirmation_required_and_immutable(self):
-        for value in [False, None, 'on', 1]:
-            with self.assertRaises(ValidationError):
-                create_photo_submission(month_id=self.month.pk, actor=self.reader.user,
-                    prompt_id=self.photo_prompt.pk, reader_confirmed=value)
+    def test_historical_confirmation_remains_immutable(self):
         photo = self.create(); photo.reader_confirmed = False
         with self.assertRaises(ValidationError): photo.save()
         photo.refresh_from_db(); self.assertTrue(photo.reader_confirmed)
@@ -259,7 +258,7 @@ class PhotoFoundationTests(TestCase):
         for stage in ['completed','archived']:
             ChallengeMonth.objects.filter(pk=self.month.pk).update(status=stage)
             for actor in [self.users['root'],self.actor,self.reader.user]:
-                with self.assertRaises(PermissionDenied):self.transition(photo,'withdrawn' if actor==self.reader.user else 'voided',actor=actor)
+                with self.assertRaises((PermissionDenied,ValidationError)):self.transition(photo,'withdrawn' if actor==self.reader.user else 'voided',actor=actor)
         photo.refresh_from_db()
         self.assertEqual((photo.version,photo.status,AuditEvent.objects.count(),self.protected()),before)
 

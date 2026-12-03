@@ -23,6 +23,9 @@ def needs_attention(request):
 # Source route -> (existing destination route, destination kwargs from source kwargs).
 # APIs, actions, roots and existing contextual returns are documented below.
 NAVIGATION_PARENTS = {
+ 'platform-tbr-management': ('config-dashboard', {}),
+ 'game-reward-change': ('game-detail', {'group_slug':'group_slug','month_pk':'month_pk','pk':'pk'}),
+ 'team-discord-settings': ('team-detail', {'group_slug':'group_slug','month_pk':'month_pk','pk':'team_pk'}),
  'photo-correct': ('month-detail', {'group_slug':'group_slug','pk':'month_pk'}),
  'photo-credit-action': ('month-detail', {'group_slug':'group_slug','pk':'month_pk'}),
  'photo-review': ('review-queue', {'group_slug':'group_slug','month_pk':'month_pk'}),
@@ -262,6 +265,14 @@ PARENT_LABELS = {'my-stats': 'Back to My Stats',
  'theme-list': 'Back to Themes'}
 
 NAVIGATION_EXCEPTIONS = {
+ 'reader-correction-request': 'Reader-owned correction form supplies a scoped book Cancel link.',
+ 'personal-tbr-edit': 'Reader list setup supplies its scoped list return.',
+ 'personal-tbr-entry-add': 'Individual Reader entry form supplies its scoped list Cancel link.',
+ 'personal-tbr-entry': 'Individual Reader entry form supplies its scoped list Cancel link.',
+ 'staff-tbr-entry-add': 'Individual staff entry form supplies its scoped Reader list Cancel link.',
+ 'staff-tbr-entry': 'Individual staff entry form supplies its scoped Reader list Cancel link.',
+ 'month-participant-teams-save': 'POST JSON action; no page return control.',
+ 'month-participant-export': 'Workbook download; no page return control.',
  'rejection-acknowledge': 'POST-only recipient action; no application return control.',
  'reader-submission': 'Reader-owned page supplies its own scoped return link.',
  'reader-submission-edit': 'Reader pending editor preserves its dedicated Cancel destination.',

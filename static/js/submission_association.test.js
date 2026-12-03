@@ -7,7 +7,8 @@ function setup(withCatalog) {
   const events = {}, buttons = {}, preview = {hidden: false, setAttribute() {this.hidden = true;}};
   const submit = {textContent: 'Confirm Previewed Changes'};
   const form = {
-    elements: {preview_token: {value: 'signed'}, confirm_approved: {checked: true}},
+    hasAttribute() {return false;},
+    elements: {preview_token: {value: 'signed'}, confirm_approved: {value: '1'}},
     addEventListener(name, callback) {events[name] = callback;},
     querySelector() {return submit;},
   };
@@ -38,9 +39,9 @@ pages.events.input({target: {name: 'confirm_approved'}});
 assert.equal(pages.form.elements.preview_token.value, 'signed');
 pages.events.change({target: {name: 'submitted_pages'}});
 assert.equal(pages.form.elements.preview_token.value, '');
-assert.equal(pages.form.elements.confirm_approved.checked, false);
+assert.equal(pages.form.elements.confirm_approved.value, '');
 assert.equal(pages.preview.hidden, true);
-assert.equal(pages.submit.textContent, 'Preview Changes');
+assert.equal(pages.submit.textContent, 'Save Changes');
 
 const book = setup(true);
 book.buttons['[data-association-keep]'].click();

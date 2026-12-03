@@ -1,3 +1,4 @@
+from .completion_reconciliation import completion_service
 import hashlib
 from zoneinfo import ZoneInfo
 
@@ -87,6 +88,7 @@ def _deactivate_award(award, now):
 
 
 @transaction.atomic
+@completion_service('tbr')
 def synchronize_personal_tbr_completion_for_reader(*, month, participant, now=None, earned_only=False, restore_earned=False, late_award=None):
     month = ChallengeMonth.objects.select_for_update().select_related("group").get(pk=month.pk)
     participant = Membership.objects.select_for_update().select_related("user").get(pk=participant.pk)
@@ -106,7 +108,7 @@ def synchronize_personal_tbr_completion_for_reader(*, month, participant, now=No
     qualifying_book_ids = set()
     if tbr is not None:
         qualifying_book_ids = set(PersonalTBRMatch.objects.filter(
-            personal_tbr_book__personal_tbr=tbr,
+            personal_tbr_book__personal_tbr=tbr, personal_tbr_book__is_retired=False,
             month=month,
             participant=participant,
             status=PersonalTBRMatch.Status.CONFIRMED,
@@ -135,6 +137,10 @@ def synchronize_personal_tbr_completion_for_reader(*, month, participant, now=No
         return award
 
     fingerprint = personal_tbr_completion_set_fingerprint(books)
+    evidence = {'entry_ids': sorted(configured_book_ids), 'fingerprint': fingerprint,
+        'match_ids': list(PersonalTBRMatch.objects.filter(personal_tbr_book_id__in=configured_book_ids,
+            month=month, participant=participant, status='confirmed', is_qualifying=True)
+            .order_by('pk').values_list('pk', flat=True))}
     if award is None:
         bonus_amount, effective_date = late_award if late_award is not None else (
             month.tbr_completion_bonus_pages, timezone.localtime(now, ZoneInfo(month.group.timezone)).date(),
@@ -146,6 +152,7 @@ def synchronize_personal_tbr_completion_for_reader(*, month, participant, now=No
                     month=month,
                     participant=participant,
                     completion_set_fingerprint=fingerprint,
+                    current_completion_evidence=evidence,
                     configured_book_count=9,
                     bonus_amount_snapshot=bonus_amount,
                     qualified_at=now,
@@ -169,16 +176,17 @@ def synchronize_personal_tbr_completion_for_reader(*, month, participant, now=No
     else:
         frozen_book_ids = set(award.configured_books.values_list("personal_tbr_book_id", flat=True))
         if (
-            award.completion_set_fingerprint != fingerprint
-            or frozen_book_ids != configured_book_ids
+            award.completion_set_fingerprint != hashlib.sha256(
+                ",".join(str(pk) for pk in sorted(frozen_book_ids)).encode("ascii")).hexdigest()
             or award.configured_book_count != 9
         ):
             raise ValidationError("The frozen Personal TBR completion set does not match its locked TBR.")
         if not award.is_qualifying:
             award.is_qualifying = True
             award.inactivated_at = None
+        award.current_completion_evidence = evidence
         award.last_qualified_at = now
-        award.save(update_fields=["is_qualifying", "inactivated_at", "last_qualified_at", "updated_at"])
+        award.save(update_fields=["is_qualifying", "inactivated_at", "last_qualified_at", "current_completion_evidence", "updated_at"])
 
     _synchronize_award_provenance(award)
     return award

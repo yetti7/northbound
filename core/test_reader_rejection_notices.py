@@ -97,7 +97,7 @@ class RejectionNoticeTests(TestCase):
     def test_explicit_photo_retry_resolution_and_new_rejection(self):
         self.reject_photo();notice=ReaderRejectionNotice.objects.get()
         replacement=create_photo_submission(month_id=self.month.pk,actor=self.reader.user,
-            prompt_id=self.photo_prompt.pk,reader_confirmed=True,replacement_notice=notice.pk)
+            prompt_id=self.photo_prompt.pk,reader_confirmed=True,discord_message_url='https://discord.com/channels/1/2/3',replacement_notice=notice.pk)
         notice.refresh_from_db();self.assertEqual(notice.resolution_type,'resubmitted')
         self.assertEqual(notice.replacement_key,f'photo:{replacement.pk}')
         review_photo_submission(photo_id=replacement.pk,actor=self.actor,decision='rejected',

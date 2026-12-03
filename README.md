@@ -7,19 +7,32 @@ shared Challenges, review workflows and durable reading records.
 **Northbound reading history is Challenge-generated.** Northbound is not a general personal
 reading tracker and does not import personal reading history.
 
+**v1.1.5 release preparation:** [release notes](docs/V1_1_5_RELEASE_NOTES.md) ·
+[upgrade and rollback](docs/V1_1_5_UPGRADE.md). Publication and deployment are separate.
+
+**Trust the user. Empower the staff. Protect the data. Keep it simple.**
+
 ## Features
 
 - Accounts and multiple Groups with Group Owner, Moderator and Member authority.
 - Challenge registration and lifecycle, teams, Hosts, Team Leaders and Floaters.
 - Completed-book submissions and review, Themes, Book of the Month and Personal TBR.
-- Authorized submission corrections, date-aware Theme selection, and independent
-  Immersive Reading requests with captured percentage rates and staff approval.
+- One Book Audit workspace for review, eligible edits and independent Theme,
+  Immersive Reading, Bingo and Scavenger Hunt book decisions; photos stay separate.
+- Reader score-neutral approved-book edits and reviewed correction requests that
+  preserve existing Approved Pages and earned credit until approved.
 - Optional versioned registration agreements with private acceptance history.
 - Individual Hardcover display-metadata refresh, preserving selection evidence and scores.
-- Staff-assisted Challenge TBR planning and protected corrections through Manage TBR,
-  with cover previews, optional manual cover URLs and preserved edition artwork.
-- Manual Rewards / Games, checkpoints, and team/participant reporting, keeping
-  original submissions, approved base pages and reward adjustments distinct.
+- Individual Personal TBR Add, Edit, Replace and Remove actions; Reader editing until
+  Challenge start, ordinary staff corrections and retained historical entry identities.
+- Transactional qualification and completion-bonus corrections that preserve original
+  award amounts, attribution and independent decisions.
+- Configurable Bingo/TBR exclusivity, Scavenger Hunt photo evidence and timed Game visibility.
+- Games with individual, member-group and direct Team awards; direct Team credit never
+  contributes to individual Reader scores.
+- Bulk participant Team assignment, cumulative historical statistics and private Excel export.
+- Independent Team Reader Rumble Discord schedules, PNG reports, text fallback and
+  previous-message cleanup using the existing notification infrastructure.
 - Platform Administration, audit history, controlled recovery, and SQLite backups/restores.
 - Optional Hardcover catalog lookup and Reader-owned, explicitly consented library sync.
 
@@ -120,5 +133,13 @@ See [Hardcover setup and operations](docs/HARDCOVER.md).
 | Credentials, OAuth and sync | [Hardcover](docs/HARDCOVER.md) |
 | Architecture and data boundaries | [Project overview](docs/PROJECT_OVERVIEW.md) |
 | Brief authority/lifecycle reference | [Roles and lifecycle](docs/ROLES_AND_LIFECYCLE.md) |
+| Unified book review and staff corrections | [Book workspace](docs/SUBMISSION_WORKSPACE.md) |
+| Reader book edits and correction requests | [Reader submissions](docs/READER_SUBMISSIONS.md) |
+| Team Reader Rumble and notification controls | [Discord notifications](docs/DISCORD_NOTIFICATIONS.md) |
+| Approved product behavior | [Product policies](docs/PRODUCT_POLICIES.md) |
 
-Published patch details and acceptance coverage: [release notes](docs/RELEASE_NOTES.md).
+Current guidance is maintained in `docs/`; the root v1.0.1 training manuals are
+historical references, not current workflow instructions. Wiki-ready pages are
+prepared in [docs/wiki](docs/wiki/README.md); GitHub Wiki is currently disabled.
+
+Published patch details and prepared release entries: [release notes](docs/RELEASE_NOTES.md).

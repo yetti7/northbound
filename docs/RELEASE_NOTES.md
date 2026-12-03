@@ -1,5 +1,16 @@
 # Release notes
 
+## Northbound v1.1.5 — prepared, unpublished
+
+Unified book review/editing, Reader correction requests, individual TBR management,
+historical completion-award reconciliation, configurable qualification/evidence rules,
+direct Team Game credit, participant Team assignment and Excel export, and automated
+Team Reader Rumble Discord reports. Upgrading from v1.1.4 requires migrations
+0091–0098 and a matching database/media/configuration rollback snapshot.
+
+See [release notes](V1_1_5_RELEASE_NOTES.md) and [upgrade/rollback](V1_1_5_UPGRADE.md).
+Local preparation is complete; publication and deployment require separate approval.
+
 ## Northbound v1.1.4
 
 Filtered Team totals and authorized reporting, the redesigned Review Queue, private Reader rejection notices with mandatory reasons, Host review access options, configured Bingo and Scavenger Hunt workflows, and Book Management, branding, Discord, and usability improvements. Upgrading from v1.1.3 requires core migrations 0087–0090 and a compatible database/media/configuration rollback snapshot.

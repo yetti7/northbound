@@ -8,8 +8,10 @@
   const allCards = () => [...list.querySelectorAll('[data-tbr-book]')];
   const count = root.querySelector('[data-tbr-count]');
   const add = root.querySelector('[data-tbr-add]');
-  let selectionMode = 'global-add';
-  let target = null;
+  const singleEntry = Boolean(root.dataset.tbrSingleEntry);
+  const limit = Number(root.dataset.tbrLimit || 9);
+  let selectionMode = singleEntry ? 'row-replace' : 'global-add';
+  let target = singleEntry ? allCards()[0] : null;
   const rowState = (card) => ({
     occupied: !card.querySelector('input[name$="-DELETE"]').checked && Boolean(card.querySelector('input[name$="-title_snapshot"]').value.trim() || card.querySelector('input[name$="-catalog_selection"]').value),
     available: !card.hidden && !card.querySelector('input[name$="-DELETE"]').checked,
@@ -55,12 +57,13 @@
     active.forEach((card, index) => {
       card.querySelector('[data-tbr-number]').textContent = index + 1;
       card.querySelector('input[name$="-ORDER"]').value = index + 1;
-      card.querySelector('[data-tbr-up]').disabled = index === 0;
-      card.querySelector('[data-tbr-down]').disabled = index === active.length - 1;
+      const up = card.querySelector('[data-tbr-up]'), down = card.querySelector('[data-tbr-down]');
+      if (up) up.disabled = index === 0;
+      if (down) down.disabled = index === active.length - 1;
     });
     const selected = active.filter((card) => card.querySelector('input[name$="-title_snapshot"]').value.trim() || card.querySelector('input[name$="-catalog_selection"]').value).length;
-    count.textContent = `${selected} / 9 books selected`;
-    add.disabled = selected >= 9;
+    count.textContent = `${selected} / ${limit} books selected`;
+    add.disabled = selected >= limit;
     [...list.querySelectorAll('[data-tbr-book][hidden]')].forEach((card) => list.appendChild(card));
   }
   add.addEventListener('click', () => {
@@ -108,8 +111,8 @@
     const csrf = root.querySelector('[name=csrfmiddlewaretoken]').value;
     function resetToGlobal(message) {
       home.after(catalog);
-      selectionMode = 'global-add';
-      target = null;
+      selectionMode = singleEntry ? 'row-replace' : 'global-add';
+      target = singleEntry ? allCards()[0] : null;
       cancelTarget.hidden = true;
       if (message) status.textContent = message;
     }

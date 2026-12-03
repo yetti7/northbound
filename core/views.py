@@ -1,3 +1,4 @@
+from .permissions import staff_correction_window
 from .discord_events import observe_challenge
 from .photo_history import reader_photo_history
 from .photo_submissions import can_submit_photo
@@ -76,7 +77,7 @@ from .hardcover_sync import make_existing_reader_events_due, reader_sync_capabil
 from .health import health_response
 from .permissions import can_manage_team_assignments, can_view_team_books
 from .submission_activity import can_view_staff_activity, submission_timeline
-from .personal_tbr import confirm_personal_tbr, replace_draft_personal_tbr, save_staff_challenge_tbr, staff_tbr_version
+from .personal_tbr import confirm_personal_tbr, replace_draft_personal_tbr, save_staff_challenge_tbr, staff_tbr_version, reader_tbr_window_open, can_edit_reader_tbr, save_reader_challenge_tbr, reader_tbr_version
 from .permissions import can_manage_challenge_tbr
 from .forms import StaffChallengeTbrBookFormSet
 from .personal_tbr_matching import adjudicate_match as adjudicate_personal_tbr_match
@@ -1697,8 +1698,10 @@ def recovery_tbr_list(request):
     tbrs = PersonalTBR.objects.select_related(
         "enrollment__month__group", "enrollment__participant__user",
     ).filter(confirmed_at__isnull=False).annotate(
-        recovery_book_count=Count("books"),
+        recovery_book_count=Count("books",filter=Q(books__is_retired=False)),
     ).order_by("enrollment__month__group__name", "-enrollment__month__starts_on", "enrollment__participant__user__username")
+    from .recovery_presentation import tbr_management_url
+    for tbr in tbrs:tbr.ordinary_management_url=tbr_management_url(request.user,tbr)
     return render(request, "core/recovery_tbr_list.html", {"tbrs": tbrs})
 
 
@@ -1710,7 +1713,10 @@ def recovery_tbr_detail(request, pk):
     tbr = get_object_or_404(PersonalTBR.objects.select_related("enrollment__month__group", "enrollment__participant"), pk=pk, confirmed_at__isnull=False)
     matches = PersonalTBRMatch.objects.filter(personal_tbr_book__personal_tbr=tbr).select_related("personal_tbr_book", "submission").order_by("personal_tbr_book__position", "pk")
     award = PersonalTBRCompletionAward.objects.filter(personal_tbr=tbr).first()
+    from .recovery_presentation import tbr_management_url
     return render(request, "core/recovery_tbr_detail.html", {
+        "ordinary_management_url":tbr_management_url(request.user,tbr),
+        "retired_books":PersonalTBRBook.all_objects.filter(personal_tbr=tbr,is_retired=True).order_by("position","pk"),
         "tbr": tbr, "books": tbr.books.order_by("position", "pk"), "matches": matches,
         "award": award, "qualifying_match_count": matches.filter(is_qualifying=True).count(),
     })
@@ -1729,6 +1735,10 @@ def recovery_tbr_title(request, pk):
         PersonalTBRBook.objects.select_related("personal_tbr__enrollment__month__group"),
         pk=pk, personal_tbr__confirmed_at__isnull=False,
     )
+    from .recovery_presentation import equivalent_title_edit_url
+    ordinary=equivalent_title_edit_url(request.user,book)
+    if request.method=='GET' and not request.GET.get('repair') and ordinary:
+        return redirect(ordinary)
     applying = request.method == "POST" and request.POST.get("action") == "apply"
     preview_form = TbrTitlePreviewForm(request.POST if request.method == "POST" and not applying else None)
     confirmation_form = RecoveryConfirmationForm(
@@ -3610,7 +3620,7 @@ def challenge_participant_detail(request, group_slug, month_pk, pk):
     return render(request, "core/challenge_participant_detail.html", {
         "month": month, "participant": participant, "enrollment": enrollment,
         "team": team, "challenge_role": challenge_role,
-        "can_manage_tbr": month.tbr_enabled and not challenge_history_locked(month)
+        "can_manage_tbr": month.tbr_enabled and staff_correction_window(request.user,month,planning=True)
         and can_manage_challenge_tbr(request.user, enrollment),
         "can_view_discord_username": discord_access,
         "can_view_reader_scores": score_access, "score": score,
@@ -3772,6 +3782,8 @@ def team_detail(request, group_slug, month_pk, pk):
     )
     from .reader_rumble import can_generate_reader_rumble
     rumble_access = can_generate_reader_rumble(request.user, team)
+    from .team_discord import can_configure_team_discord
+    team_discord_access=can_configure_team_discord(request.user,team)
     standings_access = can_view_team_standings(request.user, month, team=team)
     score_access = can_view_reader_scores(request.user, month, team=team)
     reporting_access = score_access or standings_access
@@ -3789,6 +3801,12 @@ def team_detail(request, group_slug, month_pk, pk):
 
     filter_errors = []
     default_from, default_to = month.starts_on, month.ends_on
+    if standings_access:
+        from .models import TeamGameCredit
+        from django.db.models import Min,Max
+        span=TeamGameCredit.objects.filter(team=team,application__game__month=month).aggregate(first=Min('effective_date'),last=Max('effective_date'))
+        if span['first'] is not None:default_from=min(default_from,span['first']) if default_from else span['first']
+        if span['last'] is not None:default_to=max(default_to,span['last']) if default_to else span['last']
 
     def parsed_date(name, default):
         raw = request.GET.get(name, "").strip()
@@ -3800,7 +3818,7 @@ def team_detail(request, group_slug, month_pk, pk):
             filter_errors.append(f"Enter a valid {name.title()} Date.")
             return default
         if default_from and value < default_from or default_to and value > default_to:
-            filter_errors.append(f"{name.title()} Date must fall within the Challenge schedule.")
+            filter_errors.append(f"{name.title()} Date must fall within this Team reporting range.")
             return default
         return value
 
@@ -3887,6 +3905,9 @@ def team_detail(request, group_slug, month_pk, pk):
                    if assignment.participant_id in attributed_ids and included(assignment)]
     score_field = "total_pages" if show_bonuses else "base_pages"
     team_total = sum(score_by_participant[row.participant_id][score_field] for row in report_rows) if standings_access else None
+    from .score_aggregation import direct_team_game_totals
+    direct_team_points=direct_team_game_totals(month=month,team_ids=[team.pk],effective_from=effective_from,effective_to=effective_to).get(team.pk,0) if standings_access and show_bonuses else 0
+    if team_total is not None:team_total+=direct_team_points
     # Only expose searchable per-Reader amounts when Reader scores are visible.
     # Standings-only viewers must not infer protected individual totals by search.
     team_report_data = [{
@@ -3958,6 +3979,7 @@ def team_detail(request, group_slug, month_pk, pk):
         "team": team,
         "current_leaders": current_leaders,
         "roster": roster,
+        "direct_team_points":direct_team_points,
         "team_total": team_total,
         "team_total_display": f"{team_total:,}" if team_total is not None else None,
         "team_report_data": team_report_data,
@@ -3985,6 +4007,7 @@ def team_detail(request, group_slug, month_pk, pk):
         "sort_key": sort_key,
         "sort_direction": direction,
         "sort_options": sort_options,
+        "can_configure_team_discord":team_discord_access,
         "can_edit_team": mutable and host_access and host_teams is None,
         "can_manage_leaders": not team.is_archived and host_access and host_teams is None,
         "can_remove_roster": manage_assignments,
@@ -4136,7 +4159,7 @@ def submission_remove(request, group_slug, month_pk, pk):
         lock_restoration_state(submission)
     if not can_void_submission(request.user, submission):
         return HttpResponseForbidden("Submission void permission is required.")
-    if reject_locked_month(request, submission.month, "void a submission"):
+    if not staff_correction_window(request.user,submission.month,planning=True):
         return redirect(submission.month)
     if request.method == "POST":
         submission.is_removed = True
@@ -4161,6 +4184,9 @@ def submission_remove(request, group_slug, month_pk, pk):
             synchronize_submission(submission)
             synchronize_personal_tbr_submission(submission)
             from .scoring import refresh_submission_score
+            if submission.month.status=='archived':
+                from .immersive import synchronize_awards
+                synchronize_awards(submission,correction_actor=request.user)
             refresh_submission_score(submission)
         AuditEvent.objects.create(actor=request.user, group=submission.month.group, action="submission.removed", object_type="BookSubmission", object_id=str(submission.pk), summary=f"Removed {submission.title} by {submission.participant.user.username}. Reason: {submission.removal_reason or 'Not provided'}")
         messages.success(request, "Submission voided and removed from active totals. Its audit record was preserved.")
@@ -4601,10 +4627,11 @@ def challenge_signup_settings(request, group_slug, month_pk):
         if tbr_settings_form.is_valid():
             changed = list(tbr_settings_form.changed_data)
             tbr_settings_form.save()
-            from .personal_tbr_rewards import synchronize_personal_tbr_book_rewards_for_challenge
-            synchronize_personal_tbr_book_rewards_for_challenge(month)
-            from .personal_tbr_completion import synchronize_personal_tbr_completions_for_challenge
-            synchronize_personal_tbr_completions_for_challenge(month)
+            if set(changed)-{'bingo_tbr_exclusive'}:
+                from .personal_tbr_rewards import synchronize_personal_tbr_book_rewards_for_challenge
+                synchronize_personal_tbr_book_rewards_for_challenge(month)
+                from .personal_tbr_completion import synchronize_personal_tbr_completions_for_challenge
+                synchronize_personal_tbr_completions_for_challenge(month)
             if changed:
                 AuditEvent.objects.create(
                     actor=request.user,
@@ -4969,8 +4996,10 @@ def month_detail(request, group_slug, pk):
     theme_queryset = month.themes.all() if theme_access else month.themes.filter(is_active=True, is_visible=True)
     theme_preview = list(theme_queryset[:3])
     theme_more_count = max(theme_queryset.count() - len(theme_preview), 0)
-    game_preview = list(month.games.all()[:3]) if month.games_enabled else []
-    game_more_count = max(month.games.count() - len(game_preview), 0) if month.games_enabled else 0
+    from .game_visibility import visible_games
+    game_queryset=visible_games(month=month,actor=request.user)
+    game_preview = list(game_queryset[:3]) if month.games_enabled else []
+    game_more_count = max(game_queryset.count() - len(game_preview), 0) if month.games_enabled else 0
     botm_preview = list(month.botm_books.filter(is_retired=False).select_related(
         "catalog_book", "catalog_edition"
     ).order_by("position", "pk")) if month.botm_enabled else []
@@ -5064,6 +5093,7 @@ def month_detail(request, group_slug, pk):
         "botm_preview": botm_preview,
         "botm_reader": botm_reader,
         "personal_tbr": personal_tbr, "has_saved_draft_tbr": has_saved_draft_tbr,
+        "reader_tbr_editable": bool(membership and (reader_enrollment := MonthEnrollment.objects.select_related('month__group','participant__user').filter(month=month,participant=membership).first()) and can_edit_reader_tbr(request.user,reader_enrollment)),
         "personal_tbr_reader": personal_tbr_reader,
         "active_team_count": month.teams.filter(is_archived=False).count(),
         "visible_submissions": visible_submissions,
@@ -5544,6 +5574,10 @@ def month_participant_list(request, group_slug, month_pk):
         return HttpResponseForbidden("You are not a member of this reading group.")
     if not can_view_challenge(request.user, month):
         raise Http404("Challenge not found.")
+    from .participant_export import can_export_participants
+    from .participant_management import snapshot
+    manage_assignments=can_manage_team_assignments(request.user,month)
+    roster_snapshot=snapshot(month,request.user) if manage_assignments else ''
     current_month_assignments = TeamAssignment.objects.filter(month=month, ended_at__isnull=True).select_related("team")
     enrollments = list(month.enrollments.select_related(
         "participant__user", "participant__user__northbound_profile", "inactivated_by"
@@ -5561,104 +5595,52 @@ def month_participant_list(request, group_slug, month_pk):
     registration_access = can_view_challenge_registration_answers(request.user, month)
     host_teams = restricted_host_team_ids(request.user, month)
     roster_scope = challenge_roster_read_scope(request.user, month)
-    manage_assignments = can_manage_team_assignments(request.user, month)
-    planning_ids = set()
-    for enrollment in enrollments:
-        enrollment.can_correct_registration = can_correct_registration_answers(request.user, enrollment)
-        assignments = enrollment.participant.current_month_team_assignments
-        team_id = assignments[0].team_id if assignments and enrollment.is_active else None
-        enrollment.can_view_registration = registration_access and (host_teams is None or team_id in host_teams)
-        enrollment.can_manage_roster = (
-            mutable and host_access and (host_teams is None or (
-                team_id in host_teams and enrollment.participant.user_id != request.user.pk
-            ))
-        )
-        enrollment.can_edit_team = enrollment.is_active and manage_assignments and (
-            host_teams is None or enrollment.participant.user_id != request.user.pk
-        )
-        enrollment.can_view_roster_details = enrollment.can_view_registration or roster_read_scope_includes(roster_scope, team_id)
-        if enrollment.can_view_roster_details:
-            planning_ids.add(enrollment.participant_id)
-    planning_access = registration_access or bool(planning_ids)
-    planning_by_participant = historical_reader_planning_data(month=month, participant_ids=planning_ids)
+    teams=list(month.teams.filter(is_archived=False).order_by('name','pk'))
+    leader_ids=set(month.staff_assignments.filter(role='team_leader',ended_at__isnull=True).values_list('membership_id',flat=True))
+    floater_ids=set(month.staff_assignments.filter(role='floater',ended_at__isnull=True).values_list('membership_id',flat=True))
     checkpoint_warnings = {}
     if registration_access:
-        for result in ProgressCheckpointResult.objects.filter(
-            checkpoint__month=month,
-            outcome=ProgressCheckpointResult.Outcome.BELOW,
-        ).select_related("checkpoint").order_by("checkpoint__scheduled_at", "pk"):
-            checkpoint_warnings.setdefault(result.participant_id, []).append(result)
-    questions = list(month.signup_questions.all()) if registration_access else []
+        for result in ProgressCheckpointResult.objects.filter(checkpoint__month=month,
+            outcome=ProgressCheckpointResult.Outcome.BELOW).select_related('checkpoint').order_by('checkpoint__scheduled_at','pk'):
+            checkpoint_warnings.setdefault(result.participant_id,[]).append(result)
     for enrollment in enrollments:
-        enrollment.can_manage_tbr = (
-            month.tbr_enabled and not challenge_history_locked(month)
-            and can_manage_challenge_tbr(request.user, enrollment)
-        )
-        enrollment.planning = planning_by_participant.get(enrollment.participant_id)
-        enrollment.current_team_name = (
-            enrollment.participant.current_month_team_assignments[0].team.name
-            if enrollment.participant.current_month_team_assignments
-            else ""
-        )
-        enrollment.checkpoint_warnings = (
-            checkpoint_warnings.get(enrollment.participant_id, []) if enrollment.can_view_registration else []
-        )
-        if enrollment.can_view_registration:
-            answer_map = {answer.question_id: answer.value for answer in enrollment.signup_answers.all()}
-            enrollment.registration_rows = []
-            for question in questions:
-                value = answer_map.get(question.pk, "")
-                enrollment.registration_rows.append({
-                    "question": question,
-                    "value": ", ".join(value) if isinstance(value, list) else value,
-                })
-
-    requested_sort = request.GET.get("sort", "reader")
-    direction = request.GET.get("direction", "asc")
-    allowed_sorts = {"reader", "team"}
-    if planning_access:
-        allowed_sorts.update({"average", "last", "completed"})
-    sort_key = requested_sort if requested_sort in allowed_sorts else "reader"
-    direction = direction if direction in {"asc", "desc"} else "asc"
-
-    def value_for(enrollment):
-        if sort_key == "team":
-            return enrollment.current_team_name.casefold()
-        if sort_key == "average":
-            return enrollment.planning.average_pages if enrollment.planning else None
-        if sort_key == "last":
-            return enrollment.planning.last_challenge_pages if enrollment.planning else None
-        if sort_key == "completed":
-            return enrollment.planning.completed_challenges if enrollment.planning else None
-        return enrollment.participant.user.public_name.casefold()
-
-    available = [enrollment for enrollment in enrollments if value_for(enrollment) is not None]
-    unavailable = [enrollment for enrollment in enrollments if value_for(enrollment) is None]
-    available.sort(
-        key=lambda enrollment: (value_for(enrollment), enrollment.participant.user.public_name.casefold(), enrollment.pk),
-        reverse=direction == "desc",
-    )
-    enrollments = available + unavailable
-    sort_headers = {}
-    for key in ("reader", "average", "last", "completed", "team"):
-        next_direction = "desc" if sort_key == key and direction == "asc" else "asc"
-        sort_headers[key] = {
-            "url": f"?sort={key}&direction={next_direction}",
-            "active": sort_key == key,
-            "direction": direction if sort_key == key else "",
-        }
-
+        enrollment.can_correct_registration = can_correct_registration_answers(request.user, enrollment)
+        assignments=enrollment.participant.current_month_team_assignments
+        current=assignments[0] if assignments else None
+        team_id=current.team_id if current and enrollment.is_active else None
+        enrollment.current_team_id=current.team_id if current else None
+        enrollment.current_team_name=current.team.name if current else ''
+        enrollment.current_team_archived=bool(current and current.team.is_archived)
+        enrollment.can_view_roster_details=(registration_access and (host_teams is None or team_id in host_teams)
+            or roster_read_scope_includes(roster_scope,team_id))
+        enrollment.can_manage_roster=(mutable and host_access and (host_teams is None or (
+            team_id in host_teams and enrollment.participant.user_id != request.user.pk)))
+        enrollment.can_assign_team=(enrollment.participant.is_active and not enrollment.participant.user.is_superuser
+            and enrollment.participant_id not in floater_ids)
+        enrollment.can_edit_team=(enrollment.is_active and can_manage_team_assignments(request.user,month,enrollment.participant))
+        enrollment.ends_leadership=enrollment.participant_id in leader_ids
+        enrollment.checkpoint_warnings=checkpoint_warnings.get(enrollment.participant_id,[]) if (
+            registration_access and (host_teams is None or team_id in host_teams)) else []
+    sort_key=request.GET.get('sort','reader')
+    if sort_key not in {'reader','team'}:sort_key='reader'
+    direction=request.GET.get('direction','asc')
+    if direction not in {'asc','desc'}:direction='asc'
+    enrollments.sort(key=lambda row:((row.current_team_name if sort_key=='team' else row.participant.user.public_name).casefold(),
+        row.participant.user.public_name.casefold(),row.pk),reverse=direction=='desc')
+    sort_headers={key:{'url':f"?sort={key}&direction={'desc' if sort_key==key and direction=='asc' else 'asc'}",
+        'active':sort_key==key,'direction':direction if sort_key==key else ''} for key in ('reader','team')}
     return render(request, "core/month_participant_list.html", {
         "month": month,
         "enrollments": enrollments,
-        "can_view_planning_data": planning_access,
         "can_correct_registration": any(row.can_correct_registration for row in enrollments),
         "can_view_registration_answers": registration_access,
-        "can_view_discord_usernames": planning_access,
         "can_manage_participants": mutable and host_access and host_teams is None,
         "can_manage_teams": manage_assignments,
+        "can_export_participants":can_export_participants(request.user,month),
         "can_remove": mutable and host_access,
         "sort_headers": sort_headers,
+        "teams":teams,"roster_snapshot":roster_snapshot,
+        "roster_sort":sort_key,"roster_direction":direction,
     })
 
 
@@ -5808,7 +5790,7 @@ def challenge_register(request, group_slug, month_pk):
     elif stored_draft and stored_draft.get("tbr_enabled") == month.tbr_enabled:
         tbr_data = _registration_draft_querydict(stored_draft.get("tbr", {}))
     tbr_formset = None
-    if month.tbr_enabled and not locked_tbr:
+    if month.tbr_enabled and not locked_tbr and reader_tbr_window_open(month):
         tbr_formset = PersonalTbrRegistrationBookFormSet(tbr_data, prefix="tbr-books")
     forms_valid = form.is_valid() and agreement_form.is_valid() and (tbr_formset is None or tbr_formset.is_valid())
     if request.method == "POST" and forms_valid:
@@ -5839,7 +5821,7 @@ def challenge_register(request, group_slug, month_pk):
         "form": form,
         "agreement_form": agreement_form,
         "tbr_formset": tbr_formset,
-        "tbr_enabled": month.tbr_enabled or bool(locked_tbr),
+        "tbr_enabled": (month.tbr_enabled and reader_tbr_window_open(month)) or bool(locked_tbr),
         "tbr_feature_enabled": month.tbr_enabled,
         "locked_tbr": locked_tbr,
         "reader_hardcover_available": _reader_hardcover_is_available(request.user),
@@ -5879,13 +5861,13 @@ def _reader_hardcover_is_available(user):
 def _personal_tbr_confirmation_copy(month, count):
     warning = ""
     if month.tbr_enabled and count == 0:
-        warning = "You haven't added any Personal TBR books. If you continue, you will not be eligible for Personal TBR bonus pages for this Challenge."
+        warning = "You haven't added any Personal TBR books. You can update selections until the Challenge starts; an empty list at that point cannot earn TBR bonus pages."
     elif month.tbr_enabled and count < 9:
         parts = [f"You've added {count} of 9 Personal TBR books."]
         if month.tbr_book_bonus_pages > 0:
             parts.append("You may still earn the per-book TBR bonus for qualifying books.")
         if month.tbr_completion_bonus_pages > 0:
-            parts.append("You will not be eligible for the full 9-book completion bonus.")
+            parts.append("A full 9-book selection is required for the completion bonus; selections remain editable until the Challenge starts.")
         warning = " ".join(parts)
     return {
         "tbr_count": count,
@@ -5954,7 +5936,9 @@ def challenge_register_confirm(request, group_slug, month_pk):
             if not agreement_form.is_valid():
                 raise ValidationError('The agreement changed or acceptance is missing. Review the current agreement and check the box again.')
             tbr_formset = None
-            if month.tbr_enabled and not locked_tbr:
+            if month.tbr_enabled and not locked_tbr and draft.get('tbr') and not reader_tbr_window_open(month):
+                raise ValidationError("The Challenge started while this form was open. Review registration without changing TBR selections.")
+            if month.tbr_enabled and not locked_tbr and reader_tbr_window_open(month):
                 tbr_formset = PersonalTbrRegistrationBookFormSet(
                     _registration_draft_querydict(draft.get("tbr", {})), prefix="tbr-books"
                 )
@@ -5970,7 +5954,7 @@ def challenge_register_confirm(request, group_slug, month_pk):
                 agreement_version=agreement_form.cleaned_data.get('agreement_version', ''),
             )
             form.save_answers(enrollment)
-            if month.tbr_enabled and not locked_tbr:
+            if tbr_formset is not None:
                 replace_draft_personal_tbr(enrollment=enrollment, books=tbr_formset.book_values())
                 confirm_personal_tbr(enrollment=enrollment)
     except (ChallengeMonth.DoesNotExist, ValidationError) as exc:
@@ -6002,11 +5986,12 @@ def personal_tbr_catalog(request, group_slug, month_pk):
     participant = membership_for(request.user, month.group)
     if request.user.is_superuser or not participant:
         return JsonResponse({"ok": False, "message": "Registration membership is required."}, status=403)
-    if not month.tbr_enabled or not month.registration_is_open or month.status not in {ChallengeMonth.Status.UPCOMING, ChallengeMonth.Status.ACTIVE}:
-        return JsonResponse({"ok": False, "message": "Personal TBR registration is not currently available."}, status=409)
-    existing = MonthEnrollment.objects.filter(month=month, participant=participant).first()
-    if existing and (existing.is_active or getattr(getattr(existing, "personal_tbr", None), "confirmed_at", None)):
-        return JsonResponse({"ok": False, "message": "This Personal TBR is already locked."}, status=409)
+    existing = MonthEnrollment.objects.select_related('month__group','participant__user').filter(month=month, participant=participant).first()
+    available=can_edit_reader_tbr(request.user,existing) if existing and existing.is_active else (
+        month.tbr_enabled and month.registration_is_open and reader_tbr_window_open(month)
+        and (not existing or existing.inactive_reason != MonthEnrollment.InactiveReason.REMOVED))
+    if not available:
+        return JsonResponse({"ok": False, "message": "Reader TBR editing is unavailable or the Challenge has started."}, status=409)
     if request.method != "POST":
         return JsonResponse({"ok": False, "message": "A POST request is required."}, status=405)
     try:
@@ -6440,13 +6425,160 @@ def personal_tbr_detail(request, group_slug, month_pk):
     presentation = build_personal_tbr_reader_presentation(personal_tbr=personal_tbr)
     _annotate_metadata_refresh(request.user, presentation["books"])
     from .personal_tbr_covers import can_manage as can_manage_cover
+    from .personal_tbr import reader_tbr_entry_block_reason
+    entry_list_block=reader_tbr_entry_block_reason(personal_tbr)
     for book in presentation['books']:
         book.can_manage_cover = can_manage_cover(request.user,book)
+        book.entry_block_reason=entry_list_block or reader_tbr_entry_block_reason(personal_tbr,book)
     return render(request, "core/personal_tbr_detail.html", {
         "month": month,
         "personal_tbr": personal_tbr,
+        "tbr_selected_count":len(presentation["books"]),
+        "show_legacy_setup":not personal_tbr.confirmed_at,
+        "reader_tbr_window_open":reader_tbr_window_open(month),
+        "tbr_list_block_reason":entry_list_block,
+        "add_entry_reason":entry_list_block or ("All nine positions are occupied. Replace or remove an unused book to make room." if len(presentation["books"])>=9 else ""),
+        "reader_tbr_editable": can_edit_reader_tbr(request.user,personal_tbr.enrollment),
+        "can_add_tbr_entry": can_edit_reader_tbr(request.user,personal_tbr.enrollment) and not entry_list_block and len(presentation['books'])<9,
         "personal_tbr_reader": presentation,
         "books": presentation["books"],
+    })
+
+
+@login_required
+def personal_tbr_edit(request, group_slug, month_pk):
+    from .forms import ReaderChallengeTbrBookFormSet
+    from .personal_tbr import reader_tbr_entry_block_reason
+    month=get_object_or_404(ChallengeMonth.objects.select_related('group'),pk=month_pk,group__slug=group_slug)
+    enrollment=MonthEnrollment.objects.select_related('participant__user').filter(month=month,participant__user=request.user).first()
+    if enrollment is None:
+        return HttpResponseForbidden("Eligible registered Reader participation is required.")
+    enrollment.month=month
+    if not can_edit_reader_tbr(request.user,enrollment):
+        return HttpResponseForbidden("Reader TBR editing is unavailable or the Challenge has started.")
+    tbr=PersonalTBR.objects.filter(enrollment=enrollment).first()
+    presentation=build_personal_tbr_reader_presentation(personal_tbr=tbr) if tbr else {'books':[]}
+    for book in presentation['books']:
+        book.entry_block_reason=reader_tbr_entry_block_reason(tbr,book)
+    initial=[{
+        'title_snapshot':book.title_snapshot,'author_snapshot':book.author_snapshot,
+        'page_count_snapshot':book.page_count_snapshot,'cover_url_snapshot':book.cover_url_snapshot,
+        'ORDER':book.position,'existing_selection':signing.dumps({'book':book.pk},salt='staff-tbr-existing'),
+        'display_title':book.effective_display_title,'display_cover_url':book.effective_display_cover_url,
+        'catalog_cover_locked':bool(book.catalog_book_id),
+    } for book in tbr.books.all()] if tbr else []
+    formset=ReaderChallengeTbrBookFormSet(request.POST if request.method=='POST' else None,initial=initial,
+        prefix='tbr-books',form_kwargs={'enrollment_id':enrollment.pk})
+    error=''
+    if request.method=='POST' and formset.is_valid():
+        try:
+            save_reader_challenge_tbr(enrollment=enrollment,actor=request.user,books=formset.book_values(),
+                version=request.POST.get('version',''))
+        except ValidationError as exc:
+            error='; '.join(exc.messages)
+        else:
+            messages.success(request,"Personal TBR saved. Your registration confirmation is unchanged.")
+            return redirect('personal-tbr-detail',group_slug=group_slug,month_pk=month_pk)
+    return render(request,'core/reader_tbr_edit.html',{
+        'month':month,'tbr_formset':formset,'tbr_enabled':True,'tbr_feature_enabled':True,
+        'books':presentation['books'],'personal_tbr_reader':presentation,'tbr_selected_count':len(presentation['books']),
+        'show_legacy_setup':not (tbr and tbr.confirmed_at) or request.method=='POST',
+        'reader_tbr_window_open':reader_tbr_window_open(month),'reader_tbr_editable':True,
+        'tbr_list_block_reason':reader_tbr_entry_block_reason(tbr),'personal_tbr':tbr,
+        'reader_tbr_edit':True,'reader_hardcover_available':_reader_hardcover_is_available(request.user),
+        'can_add_tbr_entry':not reader_tbr_entry_block_reason(tbr) and (tbr is None or tbr.books.count()<9),
+        'tbr_catalog_url':reverse('personal-tbr-catalog',args=[group_slug,month_pk]),
+        'version':request.POST.get('version','') if request.method=='POST' else reader_tbr_version(tbr),
+        'error':error,
+    })
+
+
+@login_required
+def personal_tbr_entry(request, group_slug, month_pk, operation='add', book_pk=None):
+    from .forms import ReaderTbrEntryFormSet
+    from .personal_tbr import change_reader_tbr_entry,reader_tbr_entry_block_reason
+    if operation not in {'add','edit','replace','remove'}:
+        raise Http404("Unknown TBR entry operation.")
+    if request.method not in {'GET','POST'}:
+        return HttpResponse("Use GET or POST.",status=405)
+    month=get_object_or_404(ChallengeMonth.objects.select_related('group'),pk=month_pk,group__slug=group_slug)
+    enrollment=MonthEnrollment.objects.select_related('participant__user').filter(month=month,participant__user=request.user).first()
+    if enrollment is None:
+        return HttpResponseForbidden("Eligible registered Reader participation is required.")
+    enrollment.month=month
+    if not can_edit_reader_tbr(request.user,enrollment):
+        return HttpResponseForbidden("Reader TBR editing is unavailable or the Challenge has started.")
+    tbr=PersonalTBR.objects.filter(enrollment=enrollment).first()
+    return _tbr_entry_form(request,enrollment,operation,book_pk)
+
+
+def _tbr_entry_form(request,enrollment,operation,book_pk,*,staff=False):
+    from .forms import ReaderTbrEntryFormSet
+    from .personal_tbr import change_reader_tbr_entry,change_staff_tbr_entry,reader_tbr_entry_block_reason,staff_tbr_entry_version
+    month=enrollment.month;group_slug=month.group.slug;month_pk=month.pk
+    tbr=PersonalTBR.objects.filter(enrollment=enrollment).first()
+    manage_url=reverse('staff-challenge-tbr',args=[group_slug,month_pk,enrollment.participant_id]) if staff else (reverse('personal-tbr-detail',args=[group_slug,month_pk]) if tbr else month.get_absolute_url())
+    book=get_object_or_404(PersonalTBRBook,pk=book_pk,personal_tbr=tbr) if operation!='add' else None
+    if operation=='add' and book_pk is not None:
+        raise Http404("Choose the Add entry route.")
+    blocked=reader_tbr_entry_block_reason(tbr,book) if not staff else ""
+    if not blocked and operation=='add' and tbr and tbr.books.count()>=9:
+        blocked="A Personal TBR may contain at most nine books."
+    if blocked:
+        if staff:
+            from .personal_tbr import protected_tbr_entry_books
+            return render(request,'core/staff_tbr_protected.html',{
+                'month':month,'participant':enrollment.participant,'entry':book,'reason':blocked,
+                'submissions':protected_tbr_entry_books(request.user,book) if book else [],
+                'manage_url':reverse('staff-challenge-tbr',args=[group_slug,month_pk,enrollment.participant_id]),
+            },status=403 if request.method=='POST' else 200)
+        return HttpResponseForbidden(blocked)
+    initial=[]
+    if operation=='edit':
+        initial=[{
+            'title_snapshot':book.effective_display_title,'author_snapshot':book.effective_display_author,
+            'page_count_snapshot':book.effective_display_page_count,'cover_url_snapshot':book.cover_url_snapshot,'ORDER':1,
+            'existing_selection':signing.dumps({'book':book.pk},salt='staff-tbr-existing'),
+            'display_title':book.effective_display_title,'display_cover_url':book.effective_display_cover_url,
+            'catalog_cover_locked':bool(book.catalog_book_id),
+        }]
+    formset=None if operation=='remove' else ReaderTbrEntryFormSet(
+        request.POST if request.method=='POST' else None,initial=initial,prefix='tbr-books',
+        form_kwargs={'enrollment_id':enrollment.pk})
+    error='';impact=None;impact_token=''
+    if request.method=='POST' and (formset is None or formset.is_valid()):
+        try:
+            books=formset.book_values() if formset else []
+            if operation!='remove' and len(books)!=1:
+                raise ValidationError("Enter exactly one book for this entry.")
+            service=change_staff_tbr_entry if staff else change_reader_tbr_entry
+            arguments=dict(enrollment=enrollment,actor=request.user,operation=operation,
+                book_id=book_pk,values=books[0] if books else None,version=request.POST.get('version',''))
+            if staff:
+                from .staff_tbr_entries import preview
+                arguments['note']=request.POST.get('note','')
+                if request.POST.get('impact_token'):
+                    service(**arguments,impact_token=request.POST['impact_token'])
+                else:
+                    impact,impact_token,consequential=preview(**arguments)
+                    if not consequential:
+                        service(**arguments);impact=None
+            else:service(**arguments)
+        except ValidationError as exc:
+            error='; '.join(exc.messages)
+        else:
+            if impact is None:
+                messages.success(request,"TBR entry saved.")
+                return redirect(manage_url)
+    return render(request,'core/reader_tbr_entry.html',{
+        'month':month,'entry':book,'staff_tbr':staff,'impact':impact,'impact_token':impact_token,'note':request.POST.get('note',''),
+        'reader_tbr_window_open':reader_tbr_window_open(month),'reader_tbr_editable':not staff,'operation':operation,'error':error,'tbr_formset':formset,
+        'tbr_enabled':True,'tbr_feature_enabled':False,'reader_tbr_edit':True,'single_entry':True,
+        'entry_edit_only':operation=='edit',
+        'reader_hardcover_available':_reader_hardcover_is_available(request.user) or (staff and HardcoverConnection.objects.filter(group=month.group,is_valid=True).exists()),
+        'tbr_catalog_url':reverse('staff-challenge-tbr-catalog',args=[group_slug,month_pk,enrollment.participant_id]) if staff else reverse('personal-tbr-catalog',args=[group_slug,month_pk]),
+        'cancel_url':manage_url,
+        'version':request.POST.get('version','') if request.method=='POST' else (staff_tbr_entry_version(enrollment,tbr,request.user) if staff else reader_tbr_version(tbr)),
     })
 
 
@@ -6744,7 +6876,8 @@ def game_list(request, group_slug, month_pk):
     access = _games_view_context(request, month)
     if access is None:
         return HttpResponseForbidden("Games are not available for this Challenge.")
-    games = month.games.annotate(application_count=Count("reward_applications"))
+    from .game_visibility import visible_games
+    games = visible_games(month=month,actor=request.user).annotate(application_count=Count("reward_applications"))
     return render(request, "core/game_list.html", {
         "month": month,
         "active_games": games.filter(is_active=True),
@@ -6783,18 +6916,22 @@ def game_detail(request, group_slug, month_pk, pk):
     access = _games_view_context(request, game.month)
     if access is None:
         return HttpResponseForbidden("Games are not available for this Challenge.")
+    from .game_visibility import visible_games
+    if not visible_games(month=game.month,actor=request.user).filter(pk=game.pk).exists():
+        raise Http404("Game not found.")
     applications = []
     if access["can_manage"]:
         from .game_rewards import visible_game_reward_applications
         applications = visible_game_reward_applications(request.user, game).select_related("applied_by", "voided_by").prefetch_related(
             "recipients__participant"
         ).order_by("-applied_at", "-pk")
+    from .permissions import staff_correction_window
     return render(request, "core/game_detail.html", {
         "month": game.month,
         "game": game,
         "applications": applications,
         "visible_application_count": len(applications),
-        "can_void_rewards": access["can_manage"] and not challenge_history_locked(game.month),
+        "can_void_rewards": access["can_manage"] and staff_correction_window(request.user,game.month),
         "can_change": access["can_manage"] and month_is_configurable(game.month),
         "apply_unavailable_reason": (
             game_reward_application_unavailable_reason(game) if access["can_manage"] else ""
@@ -6876,43 +7013,9 @@ def game_reward_apply(request, group_slug, month_pk, pk):
 
 
 @login_required
-def game_reward_void(request, group_slug, month_pk, pk, application_pk):
-    application = get_object_or_404(
-        GameRewardApplication.objects.select_related(
-            "game__month__group", "applied_by", "voided_by"
-        ).prefetch_related("recipients__participant"),
-        pk=application_pk,
-        game_id=pk,
-        game__month_id=month_pk,
-        game__month__group__slug=group_slug,
-    )
-    from .game_rewards import visible_game_reward_applications
-    if not (can_operate_challenge(request.user, application.game.month)
-            and visible_game_reward_applications(request.user, application.game).filter(pk=application.pk).exists()):
-        return HttpResponseForbidden("Only a current Host or Platform Owner may void Game rewards.")
-    if challenge_history_locked(application.game.month):
-        return HttpResponseForbidden("Completed and Archived Challenges are read-only.")
-    form = GameRewardVoidForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        try:
-            voided = void_game_reward(
-                application=application,
-                actor=request.user,
-                reason=form.cleaned_data["reason"],
-            )
-        except ValidationError as exc:
-            _add_validation_error(form, exc)
-        else:
-            messages.success(request, f"Voided the reward for {voided.target_label}.")
-            return redirect(
-                "game-detail", group_slug=group_slug, month_pk=month_pk, pk=application.game.pk
-            )
-    return render(request, "core/game_reward_void.html", {
-        "month": application.game.month,
-        "game": application.game,
-        "application": application,
-        "form": form,
-    })
+def game_reward_void(request,group_slug,month_pk,pk,application_pk):
+    from .game_reward_change_views import award_change
+    return award_change(request,group_slug,month_pk,pk,application_pk,'void')
 
 
 @login_required
@@ -7009,26 +7112,26 @@ def review_queue(request, group_slug, month_pk):
     immersive_oversight = bool(request.user.is_active and member and member.role == Membership.Role.OWNER)
     if not review_scope and not immersive_oversight:
         return HttpResponseForbidden("Challenge review authority is required.")
-    if month.status not in REVIEWABLE_MONTH_STATUSES | {ChallengeMonth.Status.COMPLETED}:
+    if month.status not in REVIEWABLE_MONTH_STATUSES and not staff_correction_window(request.user,month):
         messages.error(request, f"{month.get_status_display()} Challenges cannot be reviewed.")
         return redirect(month)
     submissions = scope_reviewable_submissions(
         request.user,
         month,
         month.submissions.filter(
-            Q(status=BookSubmission.Status.PENDING) | Q(theme_claims__status=ThemeClaim.Status.PENDING) | Q(pk__in=pending_prompt_submissions(month)),
+            Q(status=BookSubmission.Status.PENDING) | Q(theme_claims__status=ThemeClaim.Status.PENDING) | Q(pk__in=pending_prompt_submissions(month,actor=request.user)),
             is_removed=False,
         ),
     ).select_related(
         "participant", "catalog_book", "catalog_edition"
     ).prefetch_related("theme_claims__theme").distinct()
     if month.status not in REVIEWABLE_MONTH_STATUSES:
-        submissions = submissions.none()
+        submissions = submissions.filter(status='approved') if staff_correction_window(request.user,month) else submissions.none()
     _annotate_submission_edit(request.user, submissions)
     from .submission_review_matching import matching_cards
     for submission in submissions:
         submission.review_matching = matching_cards(submission)
-        submission.review_prompt_claims = submission.prompt_claims.filter(is_current=True,state="reserved",category__enabled=True) if pending_prompt_submissions(month).filter(submission_id=submission.pk).exists() else []
+        submission.review_prompt_claims = submission.prompt_claims.filter(is_current=True,state="reserved",category__enabled=True) if pending_prompt_submissions(month,actor=request.user).filter(submission_id=submission.pk).exists() else []
     scope_name, team_ids = review_scope or ('challenge', frozenset())
     scope_label = "Entire Challenge" if scope_name == "challenge" else ", ".join(month.teams.filter(pk__in=team_ids).values_list("name", flat=True))
     from .immersive import review_queue_requests
@@ -7038,10 +7141,11 @@ def review_queue(request, group_slug, month_pk):
     photo_submissions = pending_review_photos(request.user,month).select_related('participant__user','month','accepted_team_assignment__team','prompt_claim__prompt')
     from .review_queue_presentation import grouped_queue
     immersive_requests=review_queue_requests(actor=request.user,month=month)
-    presentation=grouped_queue(month,submissions,immersive_requests,photo_submissions)
+    from .reader_corrections import pending_for
+    presentation=grouped_queue(month,submissions,immersive_requests,photo_submissions,pending_for(request.user,month))
     return render(request, "core/review_queue.html", {**presentation,"month": month, "photo_submissions": photo_submissions, "can_view_staff_activity": can_view_staff_activity(request.user, month), "submissions": submissions, "review_scope_label": scope_label,
         "immersive_requests": immersive_requests,
-        "prompt_report_available": prompt_report_available, "can_review_books": bool(review_scope) and month.status in REVIEWABLE_MONTH_STATUSES})
+        "prompt_report_available": prompt_report_available, "can_review_books": bool(review_scope) and (month.status in REVIEWABLE_MONTH_STATUSES or staff_correction_window(request.user,month))})
 
 
 def _workspace_render(request,template,context,section):
@@ -7064,13 +7168,13 @@ def _annotate_submission_edit(user, submissions):
         if submission.month_id not in scopes:
             scopes[submission.month_id] = activity_scope(user, submission.month, include_own_voided=True)
         submission.can_view_activity = any(scope.filter(pk=submission.pk).exists() for scope in scopes[submission.month_id])
-        from .reader_submissions import owns, eligible
+        from .reader_submissions import owns, can_edit_reader
         submission.reader_detail_url = reverse('reader-submission', args=[submission.month.group.slug, submission.month_id, submission.pk]) if owns(user, submission) else ''
-        submission.can_reader_edit = eligible(user, submission, editing=True)
+        submission.can_reader_edit = can_edit_reader(user, submission)
         submission.can_edit = can_edit_submission(user, submission)
         from .administrative_matching import can_manage_credit
         submission.can_manage_submission = submission.can_edit or can_manage_credit(user, submission)
-        submission.can_void = month_is_configurable(submission.month) and can_void_submission(user, submission)
+        submission.can_void = staff_correction_window(user,submission.month,planning=True) and can_void_submission(user, submission)
         submission.can_restore = can_restore_submission(user, submission) and ordinary_restore_preserves_attribution(submission)
         submission.can_purge = bool(user.is_authenticated and user.is_active and user.is_superuser)
         submission.can_view_immersive = _readable(user, submission)
@@ -7140,9 +7244,14 @@ def submission_edit(request, group_slug, month_pk, pk, workflow='advanced'):
     from copy import copy
     focused = workflow in {'book', 'pages'}
     form_class = FocusedSubmissionCorrectionForm if focused else SubmissionCorrectionForm
-    form = form_class(request.POST if request.method == 'POST' else None,
-        instance=copy(submission), month=submission.month, initial=initial,
-        **({'workflow': workflow} if focused else {}))
+    if workflow == 'editor':
+        from .book_workspace import WorkspaceCorrectionForm
+        form = WorkspaceCorrectionForm(request.POST if request.method == 'POST' else None,
+            submission=copy(submission), actor=request.user, initial=initial)
+    else:
+        form = form_class(request.POST if request.method == 'POST' else None,
+            instance=copy(submission), month=submission.month, initial=initial,
+            **({'workflow': workflow} if focused else {}))
     reload_required = False
     preview = None
     operation = {'book': 'Fix Book Information', 'pages': 'Fix Pages / Themes'}.get(workflow, 'Advanced Corrections')
@@ -7158,6 +7267,9 @@ def submission_edit(request, group_slug, month_pk, pk, workflow='advanced'):
                              or (bool({'bingo_prompt_id','scavenger_prompt_id'} & changes.keys()) and submission.prompt_claims.filter(is_current=True).exclude(earning_evidence={}).exists())
                              or 'catalog_edition_id' in changes
                              or (submission.status == 'approved' and 'page_count' in changes))
+            from .submission_corrections import score_neutral_changes
+            if score_neutral_changes(submission,changes) is not None:
+                needs_preview=False
             if form.cleaned_data.get('preview_token'):
                 corrected = apply_previewed_correction(submission=submission, actor=request.user, changes=changes,
                     version=form.cleaned_data['version'], preview_token=form.cleaned_data['preview_token'],
@@ -7168,6 +7280,7 @@ def submission_edit(request, group_slug, month_pk, pk, workflow='advanced'):
                     version=form.cleaned_data['version'], hardcover_token=token)
                 form.data = form.data.copy()
                 form.data['preview_token'] = preview['token']
+                form.data['confirm_approved'] = '1'
             else:
                 corrected = correct_submission(submission=submission, actor=request.user, changes=changes,
                     version=form.cleaned_data['version'], hardcover_token=token)
@@ -7256,12 +7369,15 @@ def submission_manage(request, group_slug, month_pk, pk):
         return HttpResponseForbidden('Submission correction permission is required.')
     if request.method != 'GET':
         return HttpResponse('Use GET.', status=405)
-    section=request.GET.get('section','overview')
+    from .submission_review_matching import audit_permissions
+    default_section='review' if (not submission.is_removed and (any(audit_permissions(request.user,submission)) or editable or (administrative_credit and staff_correction_window(request.user,submission.month)))) else 'overview'
+    section=request.GET.get('section',default_section)
     if section not in {'overview','edit','qualifications','review','history'}:
         return HttpResponse('Choose a submission management section.',status=400)
     if section=='edit' and editable:
         return submission_edit(request,group_slug,month_pk,pk,workflow='editor')
-    if section=='review' and can_review_submission(request.user,submission) and not submission.is_removed and submission.month.status in REVIEWABLE_MONTH_STATUSES:
+    from .submission_review_matching import audit_permissions
+    if section=='review' and (any(audit_permissions(request.user, submission)) or editable or (administrative_credit and staff_correction_window(request.user,submission.month))):
         return submission_review(request,group_slug,month_pk,pk)
     _annotate_submission_edit(request.user,[submission])
     template={'overview':'core/submission_manage.html','qualifications':'core/submission_qualifications.html',
@@ -7311,9 +7427,14 @@ def submission_review(request, group_slug, month_pk, pk):
     submission = get_object_or_404(BookSubmission.objects.select_related(
         "month__group", "participant", "catalog_book", "catalog_edition"
     ), pk=pk, month_id=month_pk, month__group__slug=group_slug)
-    if not can_review_submission(request.user, submission):
+    from .submission_review_matching import audit_permissions
+    from .forms import BookAuditReviewForm, BookAuditThemeForm
+    ordinary_audit, immersive_audit = audit_permissions(request.user, submission)
+    from .permissions import can_edit_submission
+    correction_access = can_edit_submission(request.user, submission)
+    if not (ordinary_audit or immersive_audit or correction_access or can_review_submission(request.user, submission)):
         return HttpResponseForbidden("You do not have review authority for this submission.")
-    if submission.month.status not in REVIEWABLE_MONTH_STATUSES:
+    if not (ordinary_audit or immersive_audit) and not staff_correction_window(request.user,submission.month):
         messages.error(request, f"{submission.month.get_status_display()} Challenges cannot be reviewed.")
         return redirect(submission.month)
     if submission.is_removed:
@@ -7325,10 +7446,31 @@ def submission_review(request, group_slug, month_pk, pk):
             "timeline": submission_timeline(request.user, submission),
             "voided_review": True,
         })
+    from .reader_corrections import workspace as correction_request_workspace
+    correction_context,correction_response=correction_request_workspace(request,submission)
+    if correction_response is not None:return correction_response
+    from .book_workspace import protected_workspace, PendingAuditEditForm, save_pending_audit
+    try:
+        protected_context, protected_response = protected_workspace(request, submission)
+    except PermissionDenied:
+        return HttpResponseForbidden('This correction is not authorized in the current scope or lifecycle.')
+    except ValidationError:
+        return HttpResponse('Choose an available book workspace action.', status=400)
+    if protected_response is not None:
+        return protected_response
+    if request.method == 'POST' and not request.POST.get('audit_action') and not request.POST.get('correction_action') and not (ordinary_audit or immersive_audit):
+        return HttpResponseForbidden('Ordinary review authority is required for Save Audit.')
+    audit_data = request.POST if request.method == 'POST' and not request.POST.get('audit_action') and not request.POST.get('correction_action') else None
+    pending_edit = None
+    if correction_access and submission.status == 'pending' and not submission.modifier_provenance.exists():
+        pending_edit = PendingAuditEditForm(audit_data if audit_data and any(k.startswith('book-') for k in audit_data) else None,
+                                           submission=submission, prefix='book')
     book_was_approved = submission.status == BookSubmission.Status.APPROVED
     from .submission_review_matching import matching_cards, MatchingReviewForm, apply_unified_review
     from . import reader_submissions as reader_service
     if request.method == 'POST' and request.POST.get('action') == 'reader-qualification-review':
+        if not ordinary_audit:
+            return HttpResponseForbidden('Ordinary qualification review authority is required.')
         try:
             reader_service.review_request(submission=submission, actor=request.user, domain=request.POST.get('domain'),
                 match_id=request.POST.get('match_id'), state=request.POST.get('request_version'), decision=request.POST.get('decision'))
@@ -7344,13 +7486,13 @@ def submission_review(request, group_slug, month_pk, pk):
             if reader_service.request_data(match):
                 reader_requests.append({'domain':domain,'label':'BOTM' if domain=='botm' else 'Personal TBR','match':match,'book':getattr(match,field)})
     cards = matching_cards(submission)
-    matching_form = MatchingReviewForm(request.POST or None, submission=submission, actor=request.user, cards=cards)
-    form = SubmissionReviewForm(request.POST or None, instance=submission, initial={
+    matching_form = MatchingReviewForm(audit_data, submission=submission, actor=request.user, cards=cards)
+    form = BookAuditReviewForm(audit_data, instance=submission, initial={
         'status': BookSubmission.Status.APPROVED if submission.status == BookSubmission.Status.PENDING else submission.status,
         'approved_pages': submission.approved_pages or submission.submitted_pages,
     })
-    ClaimFormSet = inlineformset_factory(BookSubmission, ThemeClaim, form=ThemeClaimReviewForm, extra=0, can_delete=False)
-    claims = submission.theme_claims.all()
+    ClaimFormSet = inlineformset_factory(BookSubmission, ThemeClaim, form=BookAuditThemeForm, extra=0, can_delete=False)
+    claims = submission.theme_claims.all() if ordinary_audit else submission.theme_claims.none()
     if submission.status == BookSubmission.Status.PENDING:
         from .late_approval import enrollment_for
         enrollment = enrollment_for(submission)
@@ -7358,47 +7500,70 @@ def submission_review(request, group_slug, month_pk, pk):
             # The locked approval service records these out-of-window claims
             # as held. Their form validation must not prevent base approval.
             claims = claims.filter(theme__starts_on__lte=submission.completed_on, theme__ends_on__gte=submission.completed_on)
-    claim_formset = ClaimFormSet(request.POST or None, instance=submission, queryset=claims, prefix="claims")
+    claim_formset = ClaimFormSet(audit_data, instance=submission, queryset=claims, prefix="claims")
     if submission.status == BookSubmission.Status.APPROVED:
         form.fields.pop('rejection_reason',None)
         for field in ('status', 'approved_pages'):
             form.fields[field].disabled = True
-        for claim_form in claim_formset.forms:
-            claim_form.fields['status'].disabled = (claim_form.instance.status != ThemeClaim.Status.PENDING
-                or claim_form.instance.award_finalized
-                or bool(claim_form.instance.approved_bonus_pages)
-                or ModifierProvenance.objects.filter(source_type='theme_bonus',
-                    source_reference=f'theme_claim:{claim_form.instance.pk}').exists())
         for field in list(matching_form.fields):
-            if field != 'matching_version' and not field.startswith('prompt_'):
+            if field != 'matching_version' and not field.startswith(('prompt_', 'immersive_')):
                 matching_form.fields.pop(field)
-    claims_are_valid = claim_formset.is_valid() if claims.exists() else True
-    if request.method == "POST":
+    for claim_form in claim_formset.forms:
+        claim_form.fields['status'].disabled = (claim_form.instance.status != ThemeClaim.Status.PENDING
+            or claim_form.instance.award_finalized or bool(claim_form.instance.approved_bonus_pages)
+            or ModifierProvenance.objects.filter(source_type='theme_bonus',
+                source_reference=f'theme_claim:{claim_form.instance.pk}').exists())
+    if not ordinary_audit:
+        for field in form.fields.values():
+            field.disabled = True
+        for name in list(matching_form.fields):
+            if name != 'matching_version' and not name.startswith('immersive_'):
+                matching_form.fields.pop(name)
+    claims_are_valid = claim_formset.is_valid() if claims.exists() or 'claims-TOTAL_FORMS' in request.POST else True
+    if request.method == "POST" and not request.POST.get('audit_action') and not request.POST.get('correction_action'):
         form_valid = form.is_valid()
         matching_valid = matching_form.is_valid()
+        if pending_edit is not None and pending_edit.is_bound and not pending_edit.is_valid():
+            form_valid = False
         forbidden = [domain for domain in ('botm','tbr') if request.POST.get('confirm_'+domain)
                      and 'confirm_'+domain not in matching_form.fields]
         forbidden += [name for name in ('prompt_bingo','prompt_scavenger') if request.POST.get(name) and name not in matching_form.fields]
+        forbidden += [name for name, value in request.POST.items()
+                      if value and name.startswith('immersive_') and name not in matching_form.fields]
+        if not ordinary_audit:
+            forbidden += [name for name in ('status', 'approved_pages', 'verification_url', 'review_notes')
+                          if name in request.POST and str(request.POST[name]) != str(getattr(submission, name) or '')]
+            if request.POST.get('claims-TOTAL_FORMS', '0') != '0':
+                forbidden.append('themes')
         if forbidden:
             matching_form.add_error(None, 'This relationship cannot be confirmed here. Nothing was saved. You can approve the book without this credit.')
             matching_valid = False
         if submission.status == BookSubmission.Status.APPROVED:
-            forged = (request.POST.get('status', submission.status) != submission.status
+            forged = (request.POST.get('status', submission.status) not in ('', submission.status)
                 or request.POST.get('approved_pages', str(submission.approved_pages)) != str(submission.approved_pages)
-                or any(claim_form.fields['status'].disabled and request.POST.get(f'{claim_form.prefix}-status', claim_form.instance.status) != claim_form.instance.status for claim_form in claim_formset.forms))
+                or any(claim_form.fields['status'].disabled and request.POST.get(f'{claim_form.prefix}-status', claim_form.instance.status) not in ('', claim_form.instance.status) for claim_form in claim_formset.forms))
             if forged:
-                form.add_error(None, 'Approved scoring changes require the signed Edit Book correction preview. Nothing was saved.')
+                form.add_error(None, 'Use Edit book & qualifications to change earned credit. Nothing was saved.')
                 form_valid = False
         if form_valid and matching_valid and claims_are_valid:
             try:
                 with transaction.atomic():
                     reviewed = form.save(commit=False)
-                    claims = claim_formset.save(commit=False)
-                    reviewed = apply_unified_review(reviewed, claims, request.user, timezone.now(),
+                    claims = claim_formset.save(commit=False) if claim_formset.is_valid() else []
+                    edit_changes = pending_edit.changes() if pending_edit is not None and pending_edit.is_bound else {}
+                    audit_service = save_pending_audit if edit_changes else apply_unified_review
+                    extra = {'changes': edit_changes} if edit_changes else {}
+                    reviewed = audit_service(submission=reviewed, claims=claims, actor=request.user, reviewed_at=timezone.now(), **extra,
                         version=matching_form.cleaned_data['matching_version'],
                         confirmations=[d for d in ('botm','tbr') if matching_form.cleaned_data.get('confirm_'+d)],
                         prompt_decisions={kind:matching_form.cleaned_data['prompt_'+kind] for kind in ('bingo','scavenger') if matching_form.cleaned_data.get('prompt_'+kind)},
-                        prompt_rejection_reasons={kind:matching_form.cleaned_data.get('prompt_reason_'+kind,'') for kind in ('bingo','scavenger')})
+                        prompt_rejection_reasons={kind:matching_form.cleaned_data.get('prompt_reason_'+kind,'') for kind in ('bingo','scavenger')},
+                        immersive_create=matching_form.cleaned_data.get('immersive_create')=='approved',
+                        immersive_create_reason=matching_form.cleaned_data.get('immersive_create_reason',''),
+                        immersive_decisions={row['request'].pk: matching_form.cleaned_data[row['decision_name']]
+                            for row in matching_form.immersive_rows if row.get('decision_name') and matching_form.cleaned_data.get(row['decision_name'])},
+                        immersive_reasons={row['request'].pk: matching_form.cleaned_data.get(row['reason_name'], '')
+                            for row in matching_form.immersive_rows if row.get('reason_name')})
                     # The scoring boundary records book or Theme decisions exactly once.
             except (ValidationError, PermissionDenied, DatabaseError):
                 form.add_error(None, 'This review could not be saved because the submission, matching or eligibility changed. Nothing was saved. Reload to check the current details, or approve without confirming uncertain credit.')
@@ -7406,12 +7571,27 @@ def submission_review(request, group_slug, month_pk, pk):
                 messages.success(request, "Review saved. Pending Theme decisions were recorded; existing book approval and pages were preserved." if book_was_approved and getattr(reviewed, "_theme_decisions_count", 0) else "Review saved.")
                 for hold in getattr(reviewed, "late_approval_holds", ()):
                     messages.warning(request, hold)
-                if request.POST.get('workspace_return')=='1':
-                    return redirect(_workspace_url(request,reviewed,'review'))
-                return redirect('review-queue',group_slug=group_slug,month_pk=month_pk)
+                from .submission_workspace import audit_return_url
+                return redirect(audit_return_url(request, reviewed))
+    for row in matching_form.immersive_rows:
+        if row.get('decision_name'):
+            row['decision'] = matching_form[row['decision_name']]
+            row['reason'] = matching_form[row['reason_name']]
+    audit_prompts = []
+    if ordinary_audit and prompt_reservations_ready():
+        for claim in submission.prompt_claims.filter(is_current=True).select_related('category', 'prompt'):
+            name = 'prompt_' + claim.category.kind
+            audit_prompts.append({'claim': claim, 'decision': matching_form[name] if name in matching_form.fields else None,
+                                  'reason': matching_form['prompt_reason_' + claim.category.kind] if name in matching_form.fields else None})
+    for row in audit_prompts:
+        entry=protected_context.get('protected_books')
+        row['can_correct']=bool(entry and row['claim'].category.kind+'_prompt' in entry['form'].fields)
+    visible_cards=[card for card in cards if not (card['state']=='automatic' and any(
+        entry['current'] and entry['domain']==card['domain'] and
+        getattr(entry['current'],'botm_book_id' if card['domain']=='botm' else 'personal_tbr_book_id')==card['entry'].pk
+        for entry in protected_context['protected_credit']))]
     _annotate_submission_edit(request.user, [submission])
-    _annotate_submission_edit(request.user, [submission])
-    return _workspace_render(request, "core/submission_review.html", {"timeline": submission_timeline(request.user, submission), "form": form, "claim_formset": claim_formset, "submission": submission, "matching_form": matching_form, "matching_cards": cards, "reader_requests": reader_requests, "reader_request_version": reader_service.version(submission, request.user), "prompt_review_claims": submission.prompt_claims.filter(is_current=True,state="reserved",earning_evidence={}) if prompt_reservations_ready() else []}, 'review')
+    return _workspace_render(request, "core/submission_review.html", {**correction_context, **protected_context, "pending_edit": pending_edit, "can_save_audit": ordinary_audit or immersive_audit, "ordinary_audit": ordinary_audit, "audit_prompts": audit_prompts, "immersive_audit_rows": matching_form.immersive_rows, "timeline": submission_timeline(request.user, submission), "form": form, "claim_formset": claim_formset, "submission": submission, "matching_form": matching_form, "matching_cards": visible_cards, "reader_requests": reader_requests, "reader_request_version": reader_service.version(submission, request.user), "prompt_review_claims": submission.prompt_claims.filter(is_current=True,state="reserved",earning_evidence={}) if prompt_reservations_ready() else []}, 'review')
 
 
 @login_required
@@ -7487,7 +7667,7 @@ def staff_challenge_tbr_catalog(request, group_slug, month_pk, pk):
         return JsonResponse({"ok": False, "message": "Challenge TBR staff authority is required."}, status=403)
     if not enrollment.month.tbr_enabled:
         return JsonResponse({"ok": False, "message": "Challenge TBR is disabled."}, status=409)
-    if challenge_history_locked(enrollment.month):
+    if not staff_correction_window(request.user,enrollment.month,planning=True):
         return JsonResponse({"ok": False, "message": "Completed and Archived Challenges are read-only."}, status=403)
     if request.method != "POST":
         return JsonResponse({"ok": False, "message": "A POST request is required."}, status=405)
@@ -7508,7 +7688,7 @@ def staff_challenge_tbr_book_edit(request, group_slug, month_pk, pk, book_pk):
     month = enrollment.month
     if not request.user.is_active or not can_manage_challenge_tbr(request.user, enrollment):
         raise PermissionDenied("Challenge TBR staff authority is required.")
-    if not month.tbr_enabled or challenge_history_locked(month):
+    if not month.tbr_enabled or not staff_correction_window(request.user,month,planning=True):
         return HttpResponseForbidden("This Challenge TBR cannot be edited.")
     if request.method not in {"GET", "POST"}:
         return HttpResponse("Use GET or POST.", status=405)
@@ -7538,22 +7718,52 @@ def staff_challenge_tbr_book_edit(request, group_slug, month_pk, pk, book_pk):
 
 
 @login_required
+def staff_tbr_entry(request,group_slug,month_pk,pk,operation='add',book_pk=None):
+    from .personal_tbr import can_change_staff_tbr_entry
+    if operation not in {'add','edit','replace','remove'}:raise Http404("Unknown entry operation.")
+    if request.method not in {'GET','POST'}:return HttpResponse("Use GET or POST.",status=405)
+    enrollment=_staff_tbr_enrollment(group_slug,month_pk,pk)
+    if not can_change_staff_tbr_entry(request.user,enrollment):
+        return HttpResponseForbidden("Current scoped Challenge TBR staff authority is required.")
+    return _tbr_entry_form(request,enrollment,operation,book_pk,staff=True)
+
+
+@login_required(login_url='config-login')
+def platform_tbr_management(request):
+    if not request.user.is_active or not request.user.is_superuser:
+        return HttpResponseForbidden("Platform Administrator access is required.")
+    from django.core.paginator import Paginator
+    enrollments=MonthEnrollment.objects.filter(month__tbr_enabled=True,
+        month__status__in=['draft','upcoming','active','finalizing','completed','archived']).select_related('month__group','participant__user','personal_tbr').annotate(tbr_selection_count=Count('personal_tbr__books',filter=Q(personal_tbr__books__is_retired=False),distinct=True))
+    query=request.GET.get('q','').strip()
+    if query:
+        enrollments=enrollments.filter(Q(participant__user__username__icontains=query)|
+            Q(month__name__icontains=query)|Q(month__group__name__icontains=query))
+    page=Paginator(enrollments.order_by('month__group__name','month__name','participant__user__username'),50).get_page(request.GET.get('page'))
+    for enrollment in page:
+        enrollment.reader_tbr_open=reader_tbr_window_open(enrollment.month)
+    return render(request,'core/platform_tbr_management.html',{'page':page,'query':query})
+
+
+@login_required
 def staff_challenge_tbr(request, group_slug, month_pk, pk):
-    from .personal_tbr import staff_tbr_book_lock_reason
+    from .personal_tbr import reader_tbr_entry_block_reason
 
     enrollment = _staff_tbr_enrollment(group_slug, month_pk, pk)
     if not can_manage_challenge_tbr(request.user, enrollment):
         return HttpResponseForbidden("Challenge TBR staff authority is required.")
     if not enrollment.month.tbr_enabled:
         return HttpResponseForbidden("Challenge TBR is disabled.")
-    if challenge_history_locked(enrollment.month):
+    if not staff_correction_window(request.user,enrollment.month,planning=True):
         return HttpResponseForbidden("Completed and Archived Challenges are read-only.")
     tbr = PersonalTBR.objects.filter(enrollment=enrollment).first()
     initial = []
     entry_actions = []
+    presentation=build_personal_tbr_reader_presentation(personal_tbr=tbr) if tbr else {'books':[]}
     if tbr:
-        for book in tbr.books.all():
-            entry_actions.append((book, staff_tbr_book_lock_reason(book)))
+        for book in presentation['books']:
+            book.entry_block_reason=""
+            entry_actions.append((book,book.entry_block_reason))
             initial.append({
                 "title_snapshot": book.title_snapshot, "author_snapshot": book.author_snapshot,
                 "page_count_snapshot": book.page_count_snapshot, "ORDER": book.position,
@@ -7591,6 +7801,12 @@ def staff_challenge_tbr(request, group_slug, month_pk, pk):
     ).select_related("actor").first()
     return render(request, "core/staff_challenge_tbr.html", {
         "entry_actions": entry_actions,
+        "books":presentation["books"],"personal_tbr_reader":presentation,"tbr_selected_count":len(presentation["books"]),
+        "show_legacy_setup":not (tbr and tbr.confirmed_at) or request.method=="POST",
+        "can_add_entry":(tbr is None or tbr.books.count()<9),
+        "reader_tbr_window_open":reader_tbr_window_open(enrollment.month),
+        "tbr_list_block_reason":"",
+        "add_entry_reason":("All nine positions are occupied. Replace or remove an unused book to make room." if tbr and tbr.books.count()>=9 else ""),
         "month": enrollment.month, "participant": enrollment.participant, "tbr_formset": formset,
         "staff_tbr": True, "tbr_enabled": True, "tbr_feature_enabled": True,
         "reader_hardcover_available": available, "personal_tbr": tbr, "latest_change": latest,

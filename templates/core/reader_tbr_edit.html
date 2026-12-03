@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Personal TBR · {{ month.name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tbr_management.css' %}">{% endblock %}
+{% block content %}<section class="tbr-management tbr-list-page"><header class="tbr-page-heading"><div><p class="eyebrow">{{ month.name }}</p><h1>Personal TBR</h1></div><a href="{{ month.get_absolute_url }}">Back to Challenge</a></header>
+{% include 'core/includes/tbr_lock_notice.html' %}
+{% if can_add_tbr_entry %}<div class="tbr-actions"><a class="button primary" href="{% url 'personal-tbr-entry-add' month.group.slug month.pk %}">Add Book</a></div>{% endif %}
+{% include 'core/includes/tbr_entry_list.html' %}
+{% if show_legacy_setup and not tbr_list_block_reason %}<details class="tbr-legacy"{% if error or tbr_formset.errors or tbr_formset.non_form_errors %} open{% endif %}><summary>Full-list setup</summary>
+{% if tbr_formset %}{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}<form method="post" class="stacked-form" data-tbr-registration>{% csrf_token %}<input type="hidden" name="version" value="{{ version }}">{% include 'core/includes/challenge_tbr_fields.html' with hide_tbr_entry_methods=True %}
+<div class="tbr-actions"><button class="button secondary">Save full list</button></div></form>{% include 'core/includes/challenge_tbr_script.html' %}
+{% else %}<a href="{% url 'personal-tbr-edit' month.group.slug month.pk %}">Open full-list setup</a>{% endif %}</details>{% endif %}
+</section>{% endblock %}

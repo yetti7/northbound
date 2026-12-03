@@ -157,10 +157,8 @@ def synchronize_domain(submission, domain, *, earned_only=False, restore_earned=
         'month', 'participant__user', 'catalog_book').get(pk=submission.pk)
     existing = list(match_model.objects.select_for_update().filter(submission=submission).select_related(field+'__catalog_book'))
     if domain == 'tbr':
-        from .prompt_reservations import has_bingo_selection, assert_bingo_allowed
-        if has_bingo_selection(submission):
-            assert_bingo_allowed(submission)
-            return existing
+        from .bingo_tbr import tbr_allowed
+        if not tbr_allowed(submission):return existing
     enrollment = MonthEnrollment.objects.filter(
         month=submission.month, participant=submission.participant, is_active=True, awaiting_scoring_team=False,
     ).exists()
@@ -285,7 +283,8 @@ def confirm_suggestion(*, match, actor, decision, expected_fingerprint=None):
     match.full_clean()
     if not actor.is_active or not can_review_submission(actor, s):
         raise ValidationError('Submission review scope is required for suggested-match confirmation.')
-    if s.month.status not in {'active', 'finalizing'} or match.status != 'pending_review':
+    from .permissions import staff_correction_window
+    if not staff_correction_window(actor,s.month) or match.status != 'pending_review':
         raise ValidationError('Only pending suggestions in Active or Finalizing Challenges can be reviewed.')
     if decision not in {'confirmed', 'rejected'}:
         raise ValidationError('Choose Confirmed or Rejected.')
@@ -314,7 +313,7 @@ def confirm_suggestion(*, match, actor, decision, expected_fingerprint=None):
             raise ValidationError('Conflicting evidence requires an administrative override, not suggested-match confirmation.')
         if not module._submission_is_eligible(s) or (model is BotmMatch and (not s.month.botm_enabled or book.is_retired)):
             raise ValidationError('This candidate is no longer eligible.')
-        if model is PersonalTBRMatch and (not s.month.tbr_enabled or not book.personal_tbr.confirmed_at):
+        if model is PersonalTBRMatch and (not s.month.tbr_enabled or not book.personal_tbr.confirmed_at or book.is_retired):
             raise ValidationError('This candidate is no longer eligible.')
         if competing(model, s, book, field, match.pk):
             raise ValidationError('Qualification is already held by another relationship.')
@@ -356,11 +355,12 @@ def review_submission_with_matches(submission, reviewed_claims, reviewer, review
     from .late_approval import enrollment_for, require_late_approval
     from .models import ChallengeMonth
     ChallengeMonth.objects.select_for_update().get(pk=submission.month_id)
+    from .permissions import staff_correction_window
     from django.contrib.auth import get_user_model
     reviewer = get_user_model().objects.get(pk=reviewer.pk)
     current = BookSubmission.objects.select_for_update().select_related('month').get(pk=submission.pk)
     if (not reviewer.is_active or not can_review_submission(reviewer, current) or current.is_removed
-            or current.month.status not in {'active', 'finalizing'}):
+            or not (current.month.status in {'active','finalizing'} or (current.status=='approved' and staff_correction_window(reviewer,current.month)))):
         raise PermissionDenied('Current submission review scope and lifecycle are required.')
     late_assignment = None
     if submission.status == BookSubmission.Status.APPROVED:

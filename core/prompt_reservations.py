@@ -48,37 +48,44 @@ def has_bingo_selection(submission):
     return bool(submission.pk and PromptClaim.objects.filter(submission_id=submission.pk,is_current=True,category__kind='bingo').exists())
 
 
-def assert_tbr_allowed(submission):
-    if has_bingo_selection(submission):
-        raise ValidationError('This book has a Bingo selection. Remove it through an authorized correction before assigning Personal TBR credit.')
+def assert_tbr_allowed(submission,*,entry_id=None,match=None):
+    from .bingo_tbr import tbr_allowed
+    if not tbr_allowed(submission,entry_id,match):
+        raise ValidationError('This Challenge allows Bingo or Personal TBR for a new qualification, not both.')
 
 
-def assert_bingo_allowed(submission):
-    if submission._state.adding and submission.selected_tbr_book_id:
-        raise ValidationError('Choose Bingo or Personal TBR for this book, not both. Scavenger Hunt can be combined with Personal TBR.')
-    if submission.pk and (PersonalTBRMatch.objects.filter(submission=submission,is_qualifying=True).exists()
-        or ModifierProvenance.objects.filter(submission=submission,source_type='tbr_book',is_active=True).exists()):
-        raise ValidationError('This book already has Personal TBR credit. An authorized audited credit correction is required before choosing Bingo.')
+def assert_bingo_allowed(submission,*,claim=None,prompt_id=None):
+    from .bingo_tbr import bingo_allowed
+    if not bingo_allowed(submission,claim,prompt_id):
+        raise ValidationError('This Challenge allows Bingo or Personal TBR for a new qualification, not both.')
 
 
-def category_available(month,kind):
-    return bool(reservations_ready() and not automation_excluded(month) and month.status in {'active','finalizing'}
+def category_available(month,kind,*,actor=None):
+    from .permissions import staff_correction_window
+    return bool(reservations_ready() and not automation_excluded(month) and (month.status in {'active','finalizing'} or (actor is not None and staff_correction_window(actor,month)))
         and PromptCategory.objects.filter(month=month,kind=kind,enabled=True,prompts__is_active=True).exists())
 
 
-def available_prompts(submission,kind):
-    if not submission.participant_id or not category_available(submission.month,kind):return ChallengePrompt.objects.none()
+def available_prompts(submission,kind,*,actor=None):
+    if not submission.participant_id or not category_available(submission.month,kind,actor=actor):return ChallengePrompt.objects.none()
     held=PromptClaim.objects.filter(participant_id=submission.participant_id,is_current=True,state__in=HOLDING).exclude(submission_id=submission.pk or 0).values('prompt_id')
-    return ChallengePrompt.objects.filter(category__month_id=submission.month_id,category__kind=kind,category__enabled=True,is_active=True,submission_type='book').exclude(pk__in=held).order_by('number')
+    query=ChallengePrompt.objects.filter(category__month_id=submission.month_id,category__kind=kind,category__enabled=True,is_active=True,submission_type='book').exclude(pk__in=held).order_by('number')
+    if kind=='bingo':
+        from .bingo_tbr import bingo_allowed
+        if not bingo_allowed(submission):return query.none()
+        from .bingo_tbr import exclusive
+        if exclusive(submission) and PersonalTBRMatch.objects.filter(submission_id=submission.pk,is_qualifying=True).exists():
+            query=query.filter(pk__in=PromptClaim.objects.filter(submission_id=submission.pk,is_current=True,category__kind='bingo').exclude(earning_evidence={}).values('prompt_id'))
+    return query
 
 
 def configure_form(form):
     submission=form.instance
     if not submission.month_id or not submission.participant_id:return
     for kind,name in FIELDS.items():
-        choices=available_prompts(submission,kind)
+        choices=available_prompts(submission,kind,actor=getattr(form,'correction_actor',None))
         existing=current_selections(submission).get(kind)
-        if existing and category_available(submission.month,kind):choices=(choices | ChallengePrompt.objects.filter(pk=existing.prompt_id,submission_type='book')).distinct().order_by('number')
+        if existing and category_available(submission.month,kind,actor=getattr(form,'correction_actor',None)):choices=(choices | ChallengePrompt.objects.filter(pk=existing.prompt_id,submission_type='book')).distinct().order_by('number')
         if not choices.exists():continue
         field=forms.ModelChoiceField(queryset=choices,required=False,label='Bingo prompt' if kind=='bingo' else 'Scavenger Hunt prompt',
             help_text='Optional. Selection reserves a prompt for review; it does not award credit or points.',
@@ -92,6 +99,7 @@ def configure_form(form):
 
 
 def validate_form(form,cleaned):
+    from .bingo_tbr import exclusive
     posted={kind:form.data.get(form.add_prefix(name)) for kind,name in FIELDS.items() if form.add_prefix(name) in form.data}
     aliases={name+'_id' for name in FIELDS.values()} & set(form.data)
     decision_fields={name for name in form.data if name.startswith('prompt_decision_')}
@@ -102,9 +110,9 @@ def validate_form(form,cleaned):
         if kind in posted and name not in form.fields:
             raise ValidationError('This prompt category is unavailable in this workflow or Challenge.')
     if cleaned.get('bingo_prompt'):
-        if form.instance._state.adding and form.data.get('selected_tbr'):
+        if form.instance._state.adding and form.data.get('selected_tbr') and exclusive(form.instance):
             raise ValidationError('Choose Bingo or Personal TBR for this book, not both.')
-        assert_bingo_allowed(form.instance)
+        assert_bingo_allowed(form.instance,prompt_id=cleaned['bingo_prompt'].pk)
     return cleaned
 
 
@@ -135,13 +143,13 @@ def _selections(values):
     return values
 
 
-def _validate_prompt(submission,kind,pk):
+def _validate_prompt(submission,kind,pk,*,actor=None):
     require_ready()
     month=ChallengeMonth.objects.select_related('group').get(pk=submission.month_id)
-    if not category_available(month,kind):raise ValidationError('This prompt category is disabled, excluded, or unavailable in this Challenge stage.')
-    prompt=available_prompts(submission,kind).select_for_update().filter(pk=pk).first()
+    if not category_available(month,kind,actor=actor):raise ValidationError('This prompt category is disabled, excluded, or unavailable in this Challenge stage.')
+    prompt=available_prompts(submission,kind,actor=actor).select_for_update().filter(pk=pk).first()
     if not prompt:raise ValidationError('That prompt is retired, reserved, completed, or outside this Challenge.')
-    if kind=='bingo':assert_bingo_allowed(submission)
+    if kind=='bingo':assert_bingo_allowed(submission,prompt_id=pk)
     return prompt
 
 
@@ -160,7 +168,7 @@ def _replace(submission,selections,actor,*,allow_qualified=False):
         old=current_selections(submission).get(kind)
         if pk==(old.prompt_id if old else None):continue
         if old and old.earning_evidence and not allow_qualified:raise ValidationError('Preview changes to earned prompt credit before applying.')
-        prompt=_validate_prompt(submission,kind,pk) if pk else None
+        prompt=_validate_prompt(submission,kind,pk,actor=actor) if pk else None
         if old:
             if old.earning_evidence:
                 from .prompt_scoring import release_claim

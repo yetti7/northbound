@@ -984,8 +984,10 @@ class SubmissionWorkflowTests(TestCase):
         self.client.force_login(self.mod)
         review_response = self.client.get(reverse("submission-review", kwargs={"group_slug": self.group.slug, "month_pk": self.month.pk, "pk": submission.pk}))
         self.assertContains(review_response, "Submission Management")
-        self.assertContains(review_response, "Approve Book")
-        self.assertContains(review_response, "bonus pages =")
+        self.assertContains(review_response, "Book Audit")
+        self.assertContains(review_response, "Recorded Pages")
+        self.assertContains(review_response, "Approved Pages")
+        self.assertContains(review_response, "Save Audit")
 
     def test_cached_catalog_edition_is_snapshotted_onto_submission(self):
         book = CatalogBook.objects.create(provider="hardcover", provider_book_id="446680", title="Carl's Doomsday Scenario", author="Matt Dinniman", source_url="https://hardcover.app/books/carls-doomsday-scenario")
@@ -1179,7 +1181,7 @@ class MonthLifecycleEnforcementTests(TestCase):
         self.set_status(ChallengeMonth.Status.COMPLETED)
         self.client.force_login(self.owner)
         review = self.client.get(reverse("submission-review", kwargs={"group_slug": self.group.slug, "month_pk": self.month.pk, "pk": self.submission.pk}))
-        self.assertRedirects(review, self.month.get_absolute_url())
+        self.assertEqual(review.status_code,200)
         remove = self.client.post(reverse("month-participant-remove", kwargs={"group_slug": self.group.slug, "month_pk": self.month.pk, "pk": self.month.enrollments.get().pk}), {"reason": "No"})
         self.assertRedirects(remove, self.month.get_absolute_url())
         self.assertTrue(MonthEnrollment.objects.filter(month=self.month, participant=self.participant).exists())
@@ -2517,13 +2519,13 @@ class CompetitionVisibilityTests(TestCase):
         self.month.save(update_fields=["team_standings_visibility"])
         self.client.force_login(self.reader)
         reader_teams = self.client.get(reverse("team-list", kwargs={"group_slug": self.group.slug, "month_pk": self.month.pk}))
-        self.assertContains(reader_teams, "Page totals hidden")
+        self.assertContains(reader_teams, "Team totals hidden.")
         membership = Membership.objects.get(group=self.group, user=self.mod)
         membership.permission_overrides = {"manage_months": True}
         membership.save(update_fields=["permission_overrides"])
         self.client.force_login(self.mod)
         mod_teams = self.client.get(reverse("team-list", kwargs={"group_slug": self.group.slug, "month_pk": self.month.pk}))
-        self.assertNotContains(mod_teams, "Page totals hidden")
+        self.assertNotContains(mod_teams, "Team totals hidden.")
 
 
 class MonthEnrollmentTests(TestCase):

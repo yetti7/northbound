@@ -71,10 +71,12 @@ class SubmissionCorrectionTests(TransactionTestCase):
         leader=get_user_model().objects.get(username='correction-team_leader')
         TeamAssignment.objects.filter(team=self.team,participant=self.reader).update(ended_at=timezone.now())
         self.assertFalse(can_edit_submission(leader,item))
-        for state in ('upcoming','completed','archived','draft'):
+        for state in ('upcoming','archived','draft'):
             self.month.__class__.objects.filter(pk=self.month.pk).update(status=state)
             item.refresh_from_db();item.month.refresh_from_db()
             self.assertFalse(can_edit_submission(owner,item))
+        self.month.__class__.objects.filter(pk=self.month.pk).update(status='completed')
+        item.month.refresh_from_db();self.assertTrue(can_edit_submission(owner,item))
         self.month.__class__.objects.filter(pk=self.month.pk).update(status='finalizing')
         item.month.refresh_from_db()
         self.assertTrue(can_edit_submission(owner,item))

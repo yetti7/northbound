@@ -9,13 +9,17 @@ def personal_tbr_book_reward_source_reference(match):
 
 
 def _reward_amount(match):
+    from .bingo_tbr import tbr_evidence
+    evidence=tbr_evidence(match)
+    if evidence and type(evidence.get('amount')) is int:return evidence['amount']
     return match.decision_evidence.get("late_approval_bonus_pages", match.month.tbr_book_bonus_pages)
 
 
 def _reward_is_eligible(match):
     tbr = match.personal_tbr_book.personal_tbr
     return (
-        match.status == PersonalTBRMatch.Status.CONFIRMED
+        not match.personal_tbr_book.is_retired
+        and match.status == PersonalTBRMatch.Status.CONFIRMED
         and match.is_qualifying
         and match.month.tbr_enabled
         and (_reward_amount(match) or 0) > 0

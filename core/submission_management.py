@@ -63,7 +63,20 @@ def preview_effects(preview):
             awards = [row for row in prompt_state.get('completions', []) if row['category_id'] in category_ids and row['is_active']]
             if awards:
                 effects.append({'label': f'{label} completion bonus — {name}', 'value': sum(row['bonus_amount_snapshot'] for row in awards)})
-    return effects
+    # One row per changed effect; unchanged totals add no decision value.
+    grouped={}
+    concise=[]
+    for effect in effects:
+        label=effect['label']
+        if label.endswith((' — Before',' — After')):
+            base,side=label.rsplit(' — ',1)
+            grouped.setdefault(base,{})[side]=effect['value']
+        else:
+            concise.append(effect)
+    for label,values in grouped.items():
+        old,new=values.get('Before',0),values.get('After',0)
+        if old!=new:concise.append({'label':label,'value':f'{old} → {new}'})
+    return concise
 
 
 def preview_editions(preview):

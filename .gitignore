@@ -66,3 +66,6 @@ env/
 *.code-workspace
 *.swp
 *.swo
+
+# Historical rendering prototype: preserve locally, exclude from release payload.
+/tools/reader_rumble_prototype/

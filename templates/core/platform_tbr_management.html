@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% load static tz %}
+{% block title %}TBR Management · Platform Administration{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tbr_management.css' %}">{% endblock %}
+{% block content %}<div class="tbr-management">
+<div class="page-heading"><div><p class="eyebrow">Platform Administration</p><h1>TBR Management</h1></div><a href="{% url 'config-dashboard' %}">Back to administration</a></div>
+<form method="get" class="stacked-form tbr-search"><label for="tbr-management-search">Reader, Challenge or Group<input id="tbr-management-search" name="q" value="{{ query }}" type="search"></label><button class="button" type="submit">Search</button></form>
+<div class="tbr-directory">
+{% for enrollment in page %}<article class="card"><p class="eyebrow">{{ enrollment.month.group.name }}</p><h2>{{ enrollment.participant.user.public_name }}</h2><p>{{ enrollment.month.name }} · {{ enrollment.month.get_status_display }}</p>
+<div class="tbr-indicators"><span class="pill">Reader {% if enrollment.reader_tbr_open %}Open{% else %}Locked{% endif %}</span><span class="pill">{% if enrollment.personal_tbr.confirmed_at %}Confirmed{% else %}Unconfirmed{% endif %}</span><span>{{ enrollment.tbr_selection_count }} / 9 selected</span></div>
+<p class="tbr-meta">Starts {% if enrollment.month.starts_at %}{% timezone enrollment.month.group.timezone %}{{ enrollment.month.starts_at|date:"M j, Y, g:i A T" }}{% endtimezone %}{% else %}not configured{% endif %} · Registration {% if enrollment.month.registration_is_open %}Open{% else %}Closed{% endif %}{% if enrollment.personal_tbr.updated_at %} · Updated {{ enrollment.personal_tbr.updated_at|date:"M j, g:i A" }}{% endif %}</p>
+<div class="tbr-actions"><a class="button primary" href="{% url 'staff-challenge-tbr' enrollment.month.group.slug enrollment.month_id enrollment.participant_id %}" aria-label="Manage TBR for {{ enrollment.participant.user.public_name }} in {{ enrollment.month.name }}">Manage TBR</a></div></article>
+{% empty %}<p class="empty-state">No eligible TBR enrollments found. Try another Reader, Challenge or Group.</p>{% endfor %}
+</div><nav class="tbr-actions" aria-label="TBR management pages">{% if page.has_previous %}<a class="button" href="?q={{ query|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="button" href="?q={{ query|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}</nav>
+</div>{% endblock %}

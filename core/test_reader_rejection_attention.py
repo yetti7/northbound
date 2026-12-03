@@ -26,7 +26,7 @@ class ReaderRejectionAttentionTests(TestCase):
         self.assertContains(response,'Your Rejected Submissions')
         self.assertContains(response,'PRIVATE_READER_REASON')
         self.assertNotIn('PRIVATE_READER_REASON',response.content.decode().split('<title>')[1].split('</title>')[0])
-        self.assertContains(response,'Acknowledge');self.assertContains(response,'Resubmit')
+        self.assertContains(response,'Dismiss');self.assertContains(response,'Resubmit')
         self.assertEqual(response.context['needs_attention']['total'],1)
         self.assertContains(response,'href="/needs-attention/"',count=2)
         self.page();self.assertTrue(outstanding(self.reader.user).exists())
@@ -60,7 +60,7 @@ class ReaderRejectionAttentionTests(TestCase):
         self.client.force_login(self.reader.user)
         response=self.client.get(url+'?retry_notice='+str(n.pk));self.assertEqual(response.status_code,200)
         self.assertContains(response,'name="replacement_notice"')
-        response=self.client.post(url,{'replacement_notice':n.pk,'prompt':self.photo_prompt.pk,'reader_confirmed':'on'})
+        response=self.client.post(url,{'replacement_notice':n.pk,'prompt':self.photo_prompt.pk,'reader_confirmed':'on','discord_message_url':'https://discord.com/channels/1/2/3'})
         self.assertEqual(response.status_code,302);self.assertFalse(outstanding(self.reader.user).exists())
 
     def test_unsupported_book_correction_has_no_retry_and_queue_layout_independence(self):

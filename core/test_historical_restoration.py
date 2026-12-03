@@ -216,8 +216,9 @@ class HistoricalRestorationTests(TestCase):
         self.depart()
         ChallengeMonth.objects.filter(pk=self.month.pk).update(status="completed")
         book.refresh_from_db()
-        with self.assertRaises(PermissionDenied):
-            self.restore(book)
+        self.restore(book)
+        book.refresh_from_db();self.assertFalse(book.is_removed)
+        self.void(book)
         before = list(BookSubmission.objects.values())
         preview, token = preview_submission_restoration(submission=book, actor=self.owner)
         self.assertEqual(list(BookSubmission.objects.values()), before)

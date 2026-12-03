@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync(__dirname+'/reader_rumble.js','utf8');
+const source=fs.readFileSync(__dirname+'/reader_rumble_canvas.js','utf8')+'\n'+fs.readFileSync(__dirname+'/reader_rumble.js','utf8');
 async function check(top,count,{missing=false,fail=false,long=false,changeEarly=false,unicode=false,art='both'}={}){
   const drawn=[],images=[],downloads=[],handlers={},sizes=[],created=[],revoked=[],panels=[],artwork=[];
   let submits=0;

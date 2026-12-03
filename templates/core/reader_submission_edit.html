@@ -1,6 +1,10 @@
 {% extends 'base.html' %}{% load static %}
-{% block title %}Edit Pending Submission · {{ submission.title }}{% endblock %}
+{% block title %}Edit Book · {{ submission.title }}{% endblock %}
 {% block content %}
+{% if approved_details %}
+<div class="submission-editor-shell"><div class="page-heading"><div><p class="eyebrow">{{ month.name }} · Approved</p><h1>Edit Book</h1><p>Update your book details. Approved Pages and existing credit stay unchanged.</p></div></div>
+<section class="form-card"><form method="post" class="stacked-form standard-form">{% csrf_token %}{{ form.as_p }}<p class="muted">Changes affecting the book’s identity, qualifications or scoring need review. Ask staff to review these changes.</p><div class="form-actions"><button class="button primary">Save Changes</button><a class="button secondary" href="{% url 'reader-correction-request' month.group.slug month.pk submission.pk %}">Request Correction</a><a class="button secondary" href="{{ cancel_url }}">Cancel</a></div></form></section></div>
+{% else %}
 <div class="submission-editor-shell">
 <div class="page-heading"><div><p class="eyebrow">{{ month.name }}</p><h1>Edit Submission</h1><p>Your book will remain Pending. Original submission and selection evidence is retained. New qualification selections request review; they do not replace that evidence.</p></div></div>
 {% include 'core/includes/challenge_book_picker.html' %}
@@ -9,4 +13,5 @@
 <input type="hidden" name="selected_botm"><input type="hidden" name="botm_token"><input type="hidden" name="selected_tbr"><input type="hidden" name="tbr_token">
 {{ form.as_p }}<p class="muted" data-entry-mode>Pending — all changes require review</p><div class="form-actions"><button class="button primary">Save Submission</button><a class="button secondary" href="{{ cancel_url }}">Cancel</a></div></form></section>
 </div><script src="{% static 'js/challenge_book_picker.js' %}?v=3" defer></script><script src="{% static 'js/theme_eligibility.js' %}" defer></script>
+{% endif %}
 {% endblock %}

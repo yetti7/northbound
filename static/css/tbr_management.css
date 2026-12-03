@@ -1,0 +1,47 @@
+/* Scoped TBR presentation. Authorization and lifecycle remain in domain services. */
+.tbr-management{min-width:0;overflow-wrap:anywhere}
+.form-card.tbr-management{width:100%;max-width:56rem}
+.tbr-management h1{font-size:clamp(1.8rem,5vw,3rem);line-height:1.1}
+.tbr-management .tbr-lock-notice h2{font-size:1rem;margin:0 0 .6rem}
+.tbr-management .tbr-lock-notice p{font-size:.9rem;margin:.6rem 0 0}
+.tbr-status-details{display:grid;grid-template-columns:10rem minmax(0,1fr);gap:.4rem 1rem;margin:.5rem 0}
+.tbr-status-details dt{color:var(--muted)}.tbr-status-details dd{margin:0}
+.tbr-management .tbr-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+.tbr-management .tbr-actions .button{min-height:44px;white-space:normal;text-align:center}
+.tbr-management .tbr-danger{color:var(--danger);border-color:var(--danger)}
+.tbr-management .tbr-entry-list{list-style:none;display:grid;gap:1rem;padding:0;margin:1rem 0}
+.tbr-management .tbr-entry-list>li,.tbr-management .tbr-entry-card{min-width:0}
+.tbr-management .tbr-entry-list h3{margin:0 0 .4rem;font-size:1.1rem}
+.tbr-management .tbr-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}
+.tbr-directory .tbr-status-details{grid-template-columns:minmax(0,1fr);gap:.2rem}
+.tbr-directory .tbr-status-details dd{margin-bottom:.55rem}
+.tbr-management .tbr-search{display:flex;flex-wrap:wrap;align-items:end;gap:.6rem;margin:1rem 0}
+.tbr-management .tbr-search label{flex:1;min-width:min(100%,16rem);display:grid;gap:.4rem}
+.tbr-management input,.tbr-management textarea,.tbr-management select{min-width:0;max-width:100%}
+.tbr-management summary{cursor:pointer;min-height:44px;padding:.6rem 0;font-weight:700}
+.tbr-management .tbr-protection{border-left:3px solid var(--accent);padding-left:.8rem}
+@media(max-width:600px){
+ .form-card.tbr-management{padding:18px}
+ .tbr-status-details{grid-template-columns:minmax(0,1fr);gap:.2rem}
+ .tbr-status-details dd{margin-bottom:.55rem}
+ .tbr-management .tbr-actions .button{flex:1 1 5.5rem}
+ .tbr-management .tbr-search .button{width:100%}
+ .tbr-management .tbr-entry-card{grid-template-columns:4.5rem minmax(0,1fr);gap:.75rem}
+ .tbr-management .botm-management-grid{grid-template-columns:minmax(0,1fr)}
+ .tbr-management .tbr-directory{grid-template-columns:minmax(0,1fr)}
+}
+
+.tbr-summary{margin:.75rem 0}.tbr-indicators{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .75rem}
+.tbr-management .tbr-meta{font-size:.85rem;color:var(--muted);margin:.4rem 0}
+.tbr-page-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.tbr-compact-list{list-style:none;display:grid;gap:.6rem;padding:0;margin:1rem 0}
+.tbr-book-row{display:grid;grid-template-columns:4rem minmax(0,1fr);gap:.8rem;padding:.75rem;border:1px solid var(--border);border-radius:.6rem;min-width:0}
+.tbr-row-cover .book-cover-frame{width:100%;max-width:4rem}.tbr-row-info{min-width:0}
+.tbr-row-heading{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .75rem}
+.tbr-row-heading h2{font-size:1.05rem;margin:0}.tbr-row-info>p{margin:.3rem 0;font-size:.9rem}
+.tbr-management .tbr-row-info .tbr-actions{margin:.4rem 0 0}
+.tbr-entry-protection{font-size:.85rem;margin-top:.5rem}.tbr-cover-action{display:inline-block;margin-top:.4rem}
+.tbr-legacy{border-top:1px solid var(--border);margin-top:1rem}
+.tbr-management .tbr-directory{grid-template-columns:minmax(0,1fr);gap:.6rem}
+.tbr-directory .card{padding:1rem}.tbr-directory h2{font-size:1.1rem;margin:.25rem 0}
+@media(max-width:600px){.tbr-book-row{grid-template-columns:3rem minmax(0,1fr);gap:.6rem;padding:.6rem}.tbr-row-heading .pill{font-size:.75rem}.tbr-management .tbr-row-info .tbr-actions{gap:.35rem}.tbr-management .tbr-row-info .button{padding:.45rem .6rem;font-size:.85rem}}

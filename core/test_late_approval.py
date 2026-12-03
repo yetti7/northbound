@@ -80,8 +80,9 @@ class LateApprovalTests(TestCase):
         self.assertFalse(self.enrollment.is_active)
         self.assertEqual(self.enrollment.credited_team_id, self.team.pk)
         self.assertEqual(list(self.enrollment.participation_periods.values()), old_periods)
-        with self.assertRaisesMessage(ValidationError, "Only a pending submission"):
-            self.approve(book)
+        previous=list(ModifierProvenance.objects.values())
+        self.approve(book)  # An identical review is a safe, idempotent repeat.
+        self.assertEqual(list(ModifierProvenance.objects.values()),previous)
         self.assertEqual(AuditEvent.objects.filter(action="submission.late_approved", object_id=str(book.pk)).count(), 1)
 
     def test_staff_removal_after_transfer_uses_credited_team(self):

@@ -95,7 +95,7 @@ class TeamTotalReportingTests(TestCase):
                     response=self.get_as(user, {'from':'2026-08-05','to':'2026-08-10','bonuses':'0'})
                     self.assertEqual(response.context['team_total'],400 if allowed else None)
                     self.assertEqual(response.context['team_report_data'] is not None, allowed and scores)
-                    self.assertEqual('data-team-total>' in response.content.decode(),allowed)
+                    self.assertEqual('data-team-total ' in response.content.decode(),allowed)
                     if not allowed:self.assertNotContains(response,'id="team-report-data"')
         MonthEnrollment.objects.create(month=self.month,participant=self.host)
         TeamAssignment.objects.create(month=self.month,participant=self.host,team=self.team)

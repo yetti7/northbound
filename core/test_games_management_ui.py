@@ -167,7 +167,7 @@ class GamesManagementUITests(TestCase):
         self.assertContains(response, "Reading Sprint")
         self.assertNotContains(response, "View Games")
         self.assertNotContains(response, "Apply Reward")
-        self.assertNotContains(response, "Void Reward")
+        self.assertNotContains(response, "Remove award")
 
         self.game.delete()
         response = self.client.get(detail)
@@ -307,7 +307,7 @@ class GamesManagementUITests(TestCase):
         for name in frozen_names:
             self.assertContains(response, name)
         self.assertContains(response, "Apply Reward")
-        self.assertContains(response, "Void Reward")
+        self.assertContains(response, "Remove award")
 
         void_game_reward(application=application, actor=self.host_user, reason="Duplicate result entry.")
         response = self.client.get(self.detail_url)
@@ -315,7 +315,7 @@ class GamesManagementUITests(TestCase):
         self.assertContains(response, "status-destructive")
         self.assertContains(response, "Duplicate result entry.")
         self.assertContains(response, self.host_user.username)
-        self.assertNotContains(response, ">Void Reward<")
+        self.assertNotContains(response, ">Remove award<")
 
     def reward_payload(self, **overrides):
         values = {
@@ -333,7 +333,7 @@ class GamesManagementUITests(TestCase):
         for user in (self.host_user, self.root):
             with self.subTest(allowed=user.username):
                 self.client.force_login(user)
-                self.assertContains(self.client.get(self.apply_url), "Review Recipients")
+                self.assertContains(self.client.get(self.apply_url), "Review award")
         for user in (self.owner_user, self.reader_user, self.floater_user, self.leader_user, self.ended_user):
             with self.subTest(denied=user.username):
                 self.client.force_login(user)
@@ -349,11 +349,11 @@ class GamesManagementUITests(TestCase):
                 ChallengeMonth.objects.filter(pk=self.month.pk).update(status=status)
                 response = self.client.get(self.apply_url)
                 self.assertContains(response, "only while the Challenge is Active or Finalizing")
-                self.assertNotContains(response, "Review Recipients")
+                self.assertNotContains(response, "Review award")
         for status in (ChallengeMonth.Status.ACTIVE, ChallengeMonth.Status.FINALIZING):
             with self.subTest(status=status):
                 ChallengeMonth.objects.filter(pk=self.month.pk).update(status=status)
-                self.assertContains(self.client.get(self.apply_url), "Review Recipients")
+                self.assertContains(self.client.get(self.apply_url), "Review award")
         Game.objects.filter(pk=self.game.pk).update(is_active=False)
         self.assertContains(self.client.get(self.apply_url), "retired Game")
 
@@ -388,7 +388,7 @@ class GamesManagementUITests(TestCase):
         preview = self.client.post(self.apply_url, payload)
         self.assertContains(preview, "Confirm Reward")
         self.assertContains(preview, self.reader.user.username)
-        self.assertContains(preview, "Resolved Recipients")
+        self.assertContains(preview, "Apply To")
         self.assertFalse(GameRewardApplication.objects.exists())
         payload["step"] = "apply"
         self.assertRedirects(self.client.post(self.apply_url, payload), self.detail_url)
@@ -457,19 +457,22 @@ class GamesManagementUITests(TestCase):
                 self.assertEqual(self.client.get(void_url).status_code, 403)
         self.client.force_login(self.host_user)
         response = self.client.get(void_url)
-        self.assertContains(response, application.reason)
-        for recipient in application.recipients.all():
-            self.assertContains(response, recipient.participant.user.username)
-        self.assertContains(self.client.post(void_url, {"reason": ""}), "This field is required")
+        self.assertContains(response, application.game_name_snapshot)
+        before=list(ModifierProvenance.objects.values())
+        preview=self.client.get(void_url)
+        self.assertContains(preview,"Confirm change")
+        self.assertEqual(before,list(ModifierProvenance.objects.values()))
         recipients = list(application.recipients.values_list("pk", flat=True))
         provenances = list(application.recipients.values_list("provenance_id", flat=True))
-        self.assertRedirects(self.client.post(void_url, {"reason": "Wrong result."}), self.detail_url)
+        data={key:preview.context["form"][key].value() or "" for key in preview.context["form"].fields}
+        data["action"]="confirm"
+        self.assertRedirects(self.client.post(void_url,data),self.detail_url)
         application.refresh_from_db()
         self.assertTrue(application.is_voided)
         self.assertEqual(list(application.recipients.values_list("pk", flat=True)), recipients)
         self.assertEqual(ModifierProvenance.objects.filter(pk__in=provenances, is_active=False).count(), len(provenances))
-        self.assertContains(self.client.get(void_url), "already voided")
-        self.assertNotContains(self.client.get(void_url), "Confirm Void Reward")
+        self.assertContains(self.client.get(void_url), "already removed")
+        self.assertNotContains(self.client.get(void_url), 'name="action"')
         self.assertEqual(self.client.get(self.apply_url).context["logical_parent_url"], self.detail_url)
         self.assertEqual(self.client.get(void_url).context["logical_parent_url"], self.detail_url)
 

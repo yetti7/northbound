@@ -87,8 +87,8 @@ class TeamBrandingLayoutTests(TestCase):
         page=self.page();self.assertContains(page,'Team total hidden');self.assertContains(page,'Permitted own-team book');self.assertNotContains(page,'Restricted other-team book')
         self.assertContains(page,'Back to Teams');self.assertContains(page,'Current Roster')
         self.assertContains(self.page(user=self.admin),'Team Total')
-        self.assertContains(self.page(listing=True,user=self.admin),'verified pages')
-        self.assertContains(self.page(listing=True),'Page totals hidden.')
+        self.assertContains(self.page(listing=True,user=self.admin),'competitive points')
+        self.assertContains(self.page(listing=True),'Team totals hidden.')
 
     def test_long_names_archived_team_and_parent_changes_preserve_art(self):
         self.parent_art();self.save(logo=upload());self.team.refresh_from_db();own=self.team.logo.url

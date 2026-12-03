@@ -19,7 +19,7 @@ SALT='northbound.scavenger-photo-review.v1'
 def scope_reviewable_photos(actor,month,query=None):
     query=query if query is not None else ScavengerPhotoSubmission.objects.all()
     if (not actor.is_authenticated or not actor.is_active or not can_view_challenge(actor,month)
-            or not category_available(month,'scavenger')):
+            or not category_available(month,'scavenger',actor=actor)):
         return query.none()
     scope=challenge_review_scope(actor,month)
     if scope is None:return query.none()
@@ -31,16 +31,16 @@ def scope_reviewable_photos(actor,month,query=None):
     return query
 
 
-def pending_photo_review_candidates(month):
+def pending_photo_review_candidates(month,actor=None):
     """Unscoped actionable candidates shared by reviewer and private Group queues."""
     query = ScavengerPhotoSubmission.objects.filter(month=month, status='pending',
         prompt_claim__is_current=True, prompt_claim__state='reserved',
         prompt_claim__category__enabled=True)
-    return query if category_available(month, 'scavenger') else query.none()
+    return query if category_available(month,'scavenger',actor=actor) else query.none()
 
 
 def pending_review_photos(actor,month):
-    query = pending_photo_review_candidates(month)
+    query = pending_photo_review_candidates(month,actor=actor)
     if not actor.is_authenticated or not actor.is_active or not query.exists():
         return query.none()
     return scope_reviewable_photos(actor,month,query)
@@ -59,6 +59,7 @@ def _state(photo):
         'teams':list(TeamAssignment.objects.filter(month_id=photo.month_id,participant_id=photo.participant_id).order_by('pk').values()),
         'awards':list(PromptCompletion.objects.filter(category__month_id=photo.month_id,participant_id=photo.participant_id).order_by('pk').values()),
         'provenance':list(ModifierProvenance.objects.filter(month_id=photo.month_id,participant_id=photo.participant_id,source_type__in=['scavenger_prompt','scavenger_completion']).order_by('pk').values()),
+        'photo_evidence_required':ChallengeMonth.objects.values_list('scavenger_photo_evidence_required',flat=True).get(pk=photo.month_id),
         'group_timezone':photo.month.group.timezone,'lifecycle':photo.month.status,'excluded':automation_excluded(photo.month),
     },sort_keys=True,default=str))
 
@@ -119,7 +120,7 @@ def validate_photo_scoring_boundary(claim,actor):
         if action != 'correct' or not getattr(claim,'_first_award',False):
             _receipt(photo,claim)
     elif not actor or not can_review_photo(actor,photo):raise PermissionDenied('Current Photo review authority is required.')
-    if not category_available(photo.month,'scavenger') or automation_excluded(photo.month):raise ValidationError('Photo scoring is unavailable.')
+    if not category_available(photo.month,'scavenger',actor=actor) or automation_excluded(photo.month):raise ValidationError('Photo scoring is unavailable.')
     expected_status='voided' if action=='void' else 'approved'
     expected_claim='released' if action=='void' else 'qualified'
     if (photo.status!=expected_status or not photo.reviewer_verified or not photo.reviewed_by_id or not photo.reviewed_at
@@ -149,7 +150,7 @@ def review_photo_submission(*,photo_id,actor,version,decision,reviewer_verified=
         'participant__user','participation_period__enrollment','accepted_team_assignment').get(pk=photo_id)
     photo.month=month
     if not can_review_photo(actor,photo):raise PermissionDenied('Current scoped Photo review authority is required.')
-    if not category_available(month,'scavenger'):raise ValidationError('Photo review is disabled or unavailable in this Challenge.')
+    if not category_available(month,'scavenger',actor=actor):raise ValidationError('Photo review is disabled or unavailable in this Challenge.')
     _validate_version(version,photo,actor)
     if decision not in {'approved','rejected'}:raise ValidationError('Choose Approve or Reject.')
     if decision=='approved' and reviewer_verified is not True:
@@ -172,14 +173,16 @@ def review_photo_submission(*,photo_id,actor,version,decision,reviewer_verified=
         raise ValidationError('Only a current Pending Photo reservation may be reviewed. Corrections are a separate workflow.')
     if claim.category.month_id!=month.pk or claim.participant_id!=photo.participant_id:
         raise ValidationError('The Photo reservation ownership is inconsistent.')
-    prompt=_prompt(month,photo.participant_id,claim.prompt_id,photo_id=photo.pk)
+    prompt=_prompt(month,photo.participant_id,claim.prompt_id,photo_id=photo.pk,actor=actor)
     if prompt.category_id!=claim.category_id:raise ValidationError('The reservation category changed.')
     now=timezone.now();late=False
     if decision=='approved':
+        from .photo_validation import validate_photo_evidence
+        validate_photo_evidence(month,photo.discord_message_url)
         enrollment,zone=participation_evidence(photo);late=not enrollment.is_active
         if ModifierProvenance.objects.filter(source_type='scavenger_prompt',source_reference=f'prompt_claim:{claim.pk}').exists():
             raise ValidationError('Unexpected existing credit requires historical review.')
-        amount=claim.selection_evidence.get('points') if late else prompt.points
+        amount=claim.selection_evidence.get('points') if late or month.status in {'completed','archived'} else prompt.points
         if type(amount) is not int or amount<0:raise ValidationError('Captured prompt points are missing or invalid.')
         claim.earning_evidence={'amount':amount,'description':claim.selection_evidence['description'],'revision':prompt.revision,
             'effective_date':str(timezone.localtime(photo.submitted_at,zone).date()),'photo_id':photo.pk,

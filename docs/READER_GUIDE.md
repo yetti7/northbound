@@ -1,5 +1,7 @@
 # Reader Guide
 
+Current workflow guidance for v1.1.5. Versioned historical notes below remain historical.
+
 Northbound helps you take part in your community's reading Challenges: register,
 read, submit completed books and follow your progress. Your Northbound reading
 history comes from Challenge participation and submissions, not a general lifetime
@@ -85,82 +87,43 @@ You leave active participation and your current team, but your submissions and
 history are retained. Withdrawal can still be available after registration closes.
 
 If registration is open later, a withdrawn Reader may register again. Previous
-answers and confirmed TBR are reused, and their original locks do not reset.
+answers and saved TBR are reused; answer rules remain separate from the TBR start-time lock.
 If staff removed your participation, ask a Host to reactivate it instead. A prior
 team assignment is not automatically restored.
 
 ## Choose a Personal TBR, if you want one
 
-Personal TBR is an optional planned-reading list for a Challenge that enables it.
-You can register **up to nine books**. It is not a requirement to use Hardcover
-or to participate in the Challenge.
+When enabled, Personal TBR lets you select up to nine planned books. Open **Personal
+TBR** from the Challenge, then use **Add Book**, **Edit**, **Replace** or **Remove**
+beside a book. Hardcover search/manual fields appear when needed. Manual page counts
+and cover URLs are optional; existing covers and saved edition artwork are retained.
 
-While completing registration:
+**Your selections remain editable until the configured Challenge start time or an
+earlier Active transition.** Confirming registration or closing registration does
+not lock your list. The page shows Open/Locked, confirmation, start date, selection
+count and applicable completion bonus. Existing confirmed upcoming lists need no
+re-registration or reconfirmation. A form opened before the boundary cannot save after it.
 
-1. In **Personal TBR**, use **Search Hardcover** when your personal connection is
-   available, or **Enter manually**.
-2. For manual entries, fill in **Title** and **Author**. **Page Count (Optional)**
-   and **Cover URL (Optional)** can be left blank. Use **Add Book** for another entry.
-3. Use **Move Up**, **Move Down** and **Remove** to organize your list before
-   confirming it.
-4. Review the list and advertised bonuses on **Registration Summary**.
+Removing/replacing one unused entry does not renumber or recreate other entries.
+If a book is referenced by a submission or earned award, ask authorized staff for
+help; they can correct it through ordinary management while preserving history.
+Full-list setup/confirmation remains available separately where needed.
 
-Before confirmation, **Remove** excludes a book from the saved TBR and the
-remaining selections keep consecutive positions. Check **Registration Summary**
-before **Confirm Registration**. A shorter list is allowed, with the existing
-nine-book bonus warning. Invalid edits must be corrected and reviewed again;
-you cannot confirm an older summary after a failed edit. This does not unlock
-an already confirmed TBR or remove protected history.
-
-
-Search results and selected rows show cover thumbnails; missing or unavailable
-artwork uses a placeholder. A selected Hardcover edition keeps its artwork when
-you save. For a manual book, you may enter an HTTP or HTTPS image URL in
-**Cover URL (Optional)**. The URL is validated and your browser loads the preview;
-there are no image uploads or server-side image downloads. Existing entries
-without cover URLs continue to work.
-
-
-TBR catalog search uses **your personal Hardcover connection**, not the Group's
-shared submission search. You can connect from My Account without enabling library
-sync, or simply enter your TBR manually.
-
-**Confirm Registration locks the list, including an empty list.** With no books,
-the summary warns that continuing makes you ineligible for Personal TBR bonus
-pages in this Challenge. With fewer than nine, it explains that qualifying books
-can still earn configured per-book bonuses, but not the full nine-book bonus.
-Use Back to Edit before confirming if that is not what you intend.
-
-After confirmation, open **Personal TBR** from the Challenge to see your registered
-books and pending/completed progress. Submit completed TBR books through the normal
-**Submit Book** form: putting a title on your TBR does not count as reading it.
-
-Each qualifying approved completion can earn the configured per-book bonus.
-Partial completion still counts for those individual bonuses. An additional
-full-list reward, when offered, requires nine registered books and completion of
-all nine. Registration-answer editing and re-registering do not unlock the list.
+TBR selections are plans, not completed reading. Submit finished books through
+**Submit Book**. Qualifying completions earn configured per-book bonuses; a full-list
+bonus requires the applicable nine-book completion. Registration answers have their
+own editing rules. Staff corrections do not complete registration or use your private
+Hardcover credentials. Personal TBR search uses your personal Hardcover connection;
+manual entry remains available without a connection.
 
 ### Ask staff for TBR assistance
 
-If you need help, Group Owners and Moderators can manage Challenge TBRs in their
-Group. Platform Owners can help across all Groups and Challenges without Group
-membership or a staff assignment. Hosts and Floaters can help within their assigned
-Challenge; Team Leaders
-can help only Readers currently on their own team. They use **Manage TBR** to add,
-remove, replace or reorder selections, including protected corrections after your
-normal editing lock. Books with match or award history must keep their selection
-and position; edits that conflict with that history are blocked.
-
-Staff can **Save TBR** without finalizing it, or **Save & Complete TBR** when all
-nine selections are valid. Completing the TBR does not complete Challenge
-registration, answer required questions or mean you have read the books. Submit
-finished books normally. Your usual self-service editing lock remains in place.
-
-You do not need to connect Hardcover for staff assistance. Staff search uses their
-own authorized connection, then the Group catalog connection, or manual entry.
-They never use your private Hardcover credentials. TBR changes never synchronize
-reading activity to staff or Group accounts; your own optional, consented,
-forward-only sync stays separate.
+Group Owners/Moderators can provide existing Group-scoped TBR assistance. Assigned
+Hosts and Floaters help within their authorized Challenge scope; Team Leaders help
+their current Team. Platform Administrators can manage across Groups. Staff can
+correct referenced/completed entries using one impact confirmation when credit changes.
+Original submissions, unrelated entries, qualification history and original award
+amounts remain preserved.
 
 ## Read BOTM books and claim Themes
 
@@ -188,7 +151,7 @@ same book. The form will ask you to correct incompatible claims.
 
 
 New Theme rewards are percentages of **Approved Pages** (not submitted pages or
-bonus-inclusive totals). For example, 400 approved pages at 25% earns 100 extra
+bonus-inclusive totals). For example, 400 Approved Pages at 25% earns 100 extra
 pages. Each stacked Theme is rounded separately, with half pages rounded up, and
 bonuses do not compound. Existing legacy Themes still award fixed pages. A zero
 bonus can still be an approved completion. If staff intentionally correct Approved
@@ -239,26 +202,35 @@ The blank-TBR warning belongs to registration confirmation, not book submission.
 
 ## After you submit
 
-Check your submission on the Challenge or in **My Stats → My Book History**:
+Open your book from the Challenge or **My Stats → My Book History**. Your own book
+links lead to the editing workspace where appropriate.
 
-- **Pending review:** a manual entry is waiting for staff verification.
-- **Approved:** the approved base pages count toward reading totals. A supported
-  Hardcover selection is normally approved automatically.
-- **Rejected:** the entry does not contribute approved reading pages. Ask a Host
-  if you need help understanding or correcting it.
+- **Pending review:** eligible book details and qualification selections can be edited.
+- **Approved:** base Approved Pages count. Eligible score-neutral title/author corrections,
+  links, Reader notes, format and reading dates can save directly when identity and
+  qualification eligibility remain unaffected. Protected fields explain why review is needed.
+- **Request Correction:** ask for Recorded Pages, completion-date or qualification changes.
+  Existing approval, Approved Pages and earned credit stay intact while the request is pending.
+- **Rejected:** read the reason and available next step; ask staff when direct correction
+  is unavailable rather than creating a duplicate book.
 
-A Host, Floater or appropriate Team Leader may review your activity. Theme claims
-can remain pending after the book is approved; check their separate status on
-the Challenge. BOTM/TBR completion may also need review before a bonus appears.
+Recorded Pages are your reported count; Approved Pages are the independently approved
+scoring base. A correction request does not automatically replace Approved Pages.
+You can see request status and decision feedback, withdraw an undecided request, and
+submit a new request after a prior decision. Only conflicting pending proposals are blocked.
 
-Readers do not have a normal edit/delete/resubmit control for an existing book
-entry. Contact a Host about a wrong date, page count, title or rejected submission
-rather than creating a duplicate to correct it. **Needs Attention** is a staff
-review area, not your personal submission inbox.
+Themes, Immersive Reading, Bingo and Scavenger Hunt book prompts have independent
+statuses. BOTM/TBR selections are searchable. An Exclusive Challenge prevents a new
+Bingo/TBR combination on the same book; Non-exclusive permits independently eligible
+qualifications. Previously earned evidence is preserved when settings change.
+
+**Needs Attention** includes your private rejection notices and next steps; staff see
+only the additional review work they are authorized to handle. Historical Challenges
+are not reopened for Reader edits or participation.
 
 ## Understand your score and history
 
-**Base pages + bonuses/modifiers = final score.** For example, 300 approved pages
+**Base pages + bonuses/modifiers = final score.** For example, 300 Approved Pages
 and a 50-page Theme bonus produce a score of 350. Enter the book's pages, not
 350, as Submitted Pages.
 
@@ -280,7 +252,7 @@ Open **My Stats** from your account menu for your private Northbound history:
 
 Despite the label, **Verified Pages** in these summary/history totals includes
 scoring modifiers; it is not strictly base reading pages. Individual book-history
-rows show approved base pages, or submitted pages for a book not yet approved.
+rows show base Approved Pages, or submitted pages for a book not yet approved.
 That difference can explain why adding up book rows does not match a summary total.
 
 From a Challenge participant or team list, selecting your own name opens your
@@ -415,7 +387,7 @@ allow it; that is different from scanning old approved books.
 ## A simple participation routine
 
 1. Find your Challenge and check its dates and registration status.
-2. Register; add an optional TBR **before** confirming if you want one.
+2. Register and manage an optional TBR until the Challenge starts.
 3. Check your team assignment and read the available Themes/BOTM activities.
 4. Read, then submit completed books while the Challenge is Active.
 5. Include applicable Theme claims and responses with each submission.
@@ -431,9 +403,9 @@ status. Submitting requires active participation and Active stage. Ask a Host if
 you were removed or your participation needs checking.
 
 **I cannot edit my answers or TBR.** Answer windows are Challenge-specific.
-Confirmed TBR is locked even if answers remain editable; re-registering does not
-reset either lock. Ask authorized staff for protected TBR assistance through
-**Manage TBR**; this does not unlock registration answers.
+TBR selections lock at the Challenge start time or earlier Active transition,
+not at confirmation or registration closure. After locking, ask authorized staff
+for assistance through **Manage TBR**; this does not unlock registration answers.
 
 **Hardcover cannot find my book.** Try the correct title/author/ISBN or edition
 link, then use manual entry if needed. Submission search and personal TBR search
@@ -447,7 +419,8 @@ the full nine-book reward. Ask a Host about a pending completion match.
 date ranges and Show Bonuses. Visibility restrictions can hide some competition
 information; My Stats remains your private history view.
 
-**My book was rejected or has incorrect details.** Contact a Host with the book
+**My book was rejected or has incorrect details.** Check the book workspace for
+Edit Submission, Request Correction or rejection feedback. For other changes, contact a Host with the book
 and Challenge name. Do not create duplicate submissions just to fix an existing one.
 
 **Personal sync is unavailable or waiting.** Read the My Account connection and
@@ -482,3 +455,13 @@ from its saved Hardcover edition without changing completion matching or scoring
 Completed/pending selections refresh cover artwork only. Missing or broken covers
 retain the shared placeholder. Hardcover search opens beside the selected TBR book;
 Enter searches without saving your registration form.
+
+## Photo evidence and Game visibility
+
+Scavenger Hunt photo submissions remain separate from books. A Challenge can require
+an external Discord message link or make it optional. Supplied links must still be
+valid; no redundant Reader attestation is needed. Native photo uploads are not supported.
+
+Games can be hidden until opening or after closing. A Game is visible at its opening
+instant and hidden at its closing instant when the corresponding settings are enabled.
+Hidden Games are unavailable through direct Reader URLs too. Existing awards remain.

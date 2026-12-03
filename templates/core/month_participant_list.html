@@ -1,67 +1,28 @@
-{% extends "base.html" %}
-{% load static %}
+{% extends "base.html" %}{% load static %}
 {% block title %}Challenge Participants · {{ month.name }}{% endblock %}
-{% block content %}{% if month.status == 'finalizing' or month.status == 'completed' or month.status == 'archived' %}<p class="notice neutral">Team assignments are locked after the Active stage.</p>{% endif %}
-<div class="page-heading page-header">
-  <div class="page-header-content"><p class="eyebrow"><a href="{{ month.get_absolute_url }}">{{ month.name }}</a></p><h1>Challenge Participants</h1><p class="lede">Compare Reader history, registration state, and team assignments for {{ month.name }}.</p></div>
-  {% if can_manage_participants or can_manage_teams %}<div class="page-actions participant-page-actions">
-  {% if can_manage_participants %}<a class="button primary" href="{% url 'month-participant-add' month.group.slug month.pk %}">Add Participant</a>{% endif %}
-  {% if can_manage_teams %}<a class="button secondary" href="{% url 'team-assignment-create' month.group.slug month.pk %}">Assign Participant</a>{% endif %}
-  </div>{% endif %}
-</div>
-
-{% if enrollments %}{% include "core/includes/participant_search.html" %}{% endif %}
-<div class="table-wrap participant-planning-desktop operational-table-region" role="region" aria-label="Challenge participant planning table" tabindex="0">
-  <table class="sticky-identity participant-planning-table">
-    <thead><tr>
-      <th><a class="table-sort" href="{{ sort_headers.reader.url }}">Reader{% if sort_headers.reader.active %} {% if sort_headers.reader.direction == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
-      {% if can_view_planning_data %}
-        <th>Display Name</th>
-        <th><a class="table-sort" href="{{ sort_headers.average.url }}">Avg Pages{% if sort_headers.average.active %} {% if sort_headers.average.direction == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
-        <th><a class="table-sort" href="{{ sort_headers.last.url }}">Last Challenge{% if sort_headers.last.active %} {% if sort_headers.last.direction == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
-        <th><a class="table-sort" href="{{ sort_headers.completed.url }}">Completed{% if sort_headers.completed.active %} {% if sort_headers.completed.direction == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
-      {% endif %}
-      <th><a class="table-sort" href="{{ sort_headers.team.url }}">Team{% if sort_headers.team.active %} {% if sort_headers.team.direction == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
-      <th>Registration</th>
-      {% if can_view_registration_answers or can_correct_registration or can_manage_teams or can_remove %}<th>Actions</th>{% endif %}
-    </tr></thead>
-    <tbody>
-    {% for enrollment in enrollments %}
-      <tr data-participant-result data-username="{{ enrollment.participant.user.public_name }}" data-display-name="{{ enrollment.participant.user.public_name }}"{% if enrollment.can_view_roster_details %} data-discord="{{ enrollment.participant.user.northbound_profile.discord_username|default_if_none:"" }}"{% endif %}{% if not enrollment.is_active %} class="inactive-participation"{% endif %}>
-        <td><div class="participant-cell">{% if enrollment.participant.user.northbound_profile.avatar_url %}<img class="profile-picture" src="{{ enrollment.participant.user.northbound_profile.avatar_url }}" alt="">{% else %}<span class="profile-picture profile-picture-fallback">{{ enrollment.participant.user.public_name|first|upper }}</span>{% endif %}<span><strong><a href="{% url 'challenge-participant-detail' month.group.slug month.pk enrollment.participant.pk %}">{{ enrollment.participant.user.public_name }}</a></strong></span></div></td>
-        {% if can_view_planning_data %}
-          {% if enrollment.can_view_roster_details %}<td>{{ enrollment.participant.user.northbound_profile.discord_username|default:"—" }}</td>
-          <td>{{ enrollment.planning.average_pages_display }}</td>
-          <td>{{ enrollment.planning.last_challenge_pages_display }}</td>
-          <td>{{ enrollment.planning.completed_challenges }}</td>{% else %}<td>—</td><td>—</td><td>—</td><td>—</td>{% endif %}
-        {% endif %}
-        <td>{% if enrollment.current_team_name %}<span class="member-chip">{{ enrollment.current_team_name }}</span>{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
-        <td>{% if enrollment.is_active %}<span class="pill status-badge status-success">Active</span>{% else %}<span class="pill status-badge status-inactive">{{ enrollment.get_inactive_reason_display }}</span>{% endif %}{% for warning in enrollment.checkpoint_warnings %}<span class="checkpoint-warning"><span class="checkpoint-warning-dot" aria-hidden="true"></span>Below {{ warning.threshold_percentage }}% checkpoint · {{ warning.checkpoint.scheduled_at|date:"M j" }}</span>{% endfor %}</td>
-        {% if can_view_registration_answers or can_correct_registration or can_manage_teams or can_remove %}<td><div class="planning-actions">
-          {% if enrollment.can_correct_registration %}<a class="button" href="{% url 'challenge-registration-detail' month.group.slug month.pk enrollment.pk %}">Correct Registration Answers</a>{% endif %}{% if enrollment.can_manage_tbr %}<a class="button" href="{% url 'staff-challenge-tbr' month.group.slug month.pk enrollment.participant.pk %}">Manage TBR</a>{% endif %}{% if enrollment.is_active %}{% if enrollment.can_edit_team %}<a class="button subtle" href="{% url 'month-participant-edit' month.group.slug month.pk enrollment.pk %}">Edit Team</a>{% endif %}{% if enrollment.can_manage_roster %}<a class="button subtle operational-danger-link" href="{% url 'month-participant-remove' month.group.slug month.pk enrollment.pk %}">Remove</a>{% endif %}{% elif can_manage_participants %}<a class="button subtle" href="{% url 'month-participant-reactivate' month.group.slug month.pk enrollment.pk %}">Reactivate</a>{% endif %}
-        </div></td>{% endif %}
-      </tr>
-    {% empty %}<tr><td colspan="8"><div class="empty-state">No participants are enrolled in this Challenge yet.</div></td></tr>{% endfor %}
-    </tbody>
-  </table>
-</div>
-
-<div class="participant-planning-mobile">
-  {% for enrollment in enrollments %}
-    <article data-participant-result data-username="{{ enrollment.participant.user.public_name }}" data-display-name="{{ enrollment.participant.user.public_name }}"{% if enrollment.can_view_roster_details %} data-discord="{{ enrollment.participant.user.northbound_profile.discord_username|default_if_none:"" }}"{% endif %} class="card participant-planning-card{% if not enrollment.is_active %} inactive-participation{% endif %}">
-      <div class="participant-cell">{% if enrollment.participant.user.northbound_profile.avatar_url %}<img class="profile-picture" src="{{ enrollment.participant.user.northbound_profile.avatar_url }}" alt="">{% else %}<span class="profile-picture profile-picture-fallback">{{ enrollment.participant.user.public_name|first|upper }}</span>{% endif %}<span><strong><a href="{% url 'challenge-participant-detail' month.group.slug month.pk enrollment.participant.pk %}">{{ enrollment.participant.user.public_name }}</a></strong></span></div>
-      <dl class="details planning-card-details">
-        {% if enrollment.can_view_roster_details %}<dt>Display Name</dt><dd>{{ enrollment.participant.user.northbound_profile.discord_username|default:"—" }}</dd>{% endif %}
-        <dt>Team</dt><dd>{{ enrollment.current_team_name|default:"Unassigned" }}</dd>
-        {% if enrollment.can_view_roster_details %}<dt>Avg Pages</dt><dd>{{ enrollment.planning.average_pages_display }}</dd><dt>Last Challenge</dt><dd>{{ enrollment.planning.last_challenge_pages_display }}</dd><dt>Completed</dt><dd>{{ enrollment.planning.completed_challenges }}</dd>{% endif %}
-        <dt>Registration</dt><dd>{% if enrollment.is_active %}<span class="pill status-badge status-success">Active</span>{% else %}<span class="pill status-badge status-inactive">{{ enrollment.get_inactive_reason_display }}</span>{% endif %}{% for warning in enrollment.checkpoint_warnings %}<span class="checkpoint-warning"><span class="checkpoint-warning-dot" aria-hidden="true"></span>Below {{ warning.threshold_percentage }}% checkpoint · {{ warning.checkpoint.scheduled_at|date:"M j" }}</span>{% endfor %}</dd>
-      </dl>
-      <div class="planning-card-actions">
-        {% if enrollment.can_correct_registration %}<a class="button" href="{% url 'challenge-registration-detail' month.group.slug month.pk enrollment.pk %}">Correct Registration Answers</a>{% endif %}{% if enrollment.can_manage_tbr %}<a class="button" href="{% url 'staff-challenge-tbr' month.group.slug month.pk enrollment.participant.pk %}">Manage TBR</a>{% endif %}{% if enrollment.is_active %}{% if enrollment.can_edit_team %}<a class="button" href="{% url 'month-participant-edit' month.group.slug month.pk enrollment.pk %}">Edit Team</a>{% endif %}{% if enrollment.can_manage_roster %}<a class="button danger-button" href="{% url 'month-participant-remove' month.group.slug month.pk enrollment.pk %}">Remove</a>{% endif %}{% elif can_manage_participants %}<a class="button" href="{% url 'month-participant-reactivate' month.group.slug month.pk enrollment.pk %}">Reactivate</a>{% endif %}
-      </div>
-    </article>
-  {% empty %}<div class="empty-state">No participants are enrolled in this Challenge.</div>{% endfor %}
-</div>
-{% endblock %}
-
-{% block extra_scripts %}<script src="{% static 'js/participant_search.js' %}?v=2" defer></script>{% endblock %}
+{% block extra_head %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/participant_management.css' %}?v=2">{% endblock %}
+{% block content %}
+{% if month.status == 'finalizing' or month.status == 'completed' or month.status == 'archived' %}<p class="notice neutral">Team assignments are locked after the Active stage.</p>{% endif %}
+<div class="page-heading page-header"><div class="page-header-content"><p class="eyebrow"><a href="{{ month.get_absolute_url }}">{{ month.name }}</a></p><h1>Challenge Participants</h1></div>
+<div class="page-actions">{% if can_export_participants %}<a class="button secondary" data-participant-export download title="Downloads saved Team assignments and all enrolled Readers." href="{% url 'month-participant-export' month.group.slug month.pk %}">Export Participants</a>{% endif %}{% if can_manage_participants %}<a class="button primary" href="{% url 'month-participant-add' month.group.slug month.pk %}">Add Participant</a>{% endif %}{% if can_manage_teams %}<a class="button secondary" href="{% url 'team-assignment-create' month.group.slug month.pk %}">Assign Participant</a>{% endif %}</div></div>
+<div data-participant-management data-endpoint="{% url 'month-participant-teams-save' month.group.slug month.pk %}" data-sort="{{ roster_sort }}" data-direction="{{ roster_direction }}">
+{% csrf_token %}{{ roster_snapshot|json_script:'participant-roster-token' }}
+<div class="participant-management-tools" data-tools hidden>
+<label>Search Readers<input type="search" data-search autocomplete="off"></label>
+<label>Team<select data-team-filter><option value="all">All Teams</option><option value="">Unassigned</option>{% for team in month.teams.all %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}</select></label>
+<p data-visible-count role="status"></p></div>
+{% if can_manage_teams %}<div class="participant-save-row"><span data-pending-count role="status">No unsaved changes</span><button class="button primary" data-save disabled>Save Changes</button></div>
+<noscript><p>Enable JavaScript for inline Team changes, or use Assign Participant.</p></noscript>{% endif %}
+<p data-error role="alert" hidden></p>
+<section class="card participant-impact" data-impact hidden aria-label="Confirm Team changes"><h2>Confirm Team changes</h2><div data-impact-content></div><div class="action-row"><button class="button primary" data-confirm>Confirm Changes</button><button class="button secondary" data-cancel>Keep Editing</button></div></section>
+<div class="table-wrap operational-table-region participant-management-region" role="region" aria-label="Challenge participant management table" tabindex="0"><table class="participant-management-table">
+<thead><tr><th><a class="table-sort" data-sort-key="reader" href="{{ sort_headers.reader.url }}">Reader <span data-sort-indicator="reader">{% if sort_headers.reader.active %}{% if roster_direction == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</span></a></th><th><a class="table-sort" data-sort-key="team" href="{{ sort_headers.team.url }}">Team <span data-sort-indicator="team">{% if sort_headers.team.active %}{% if roster_direction == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</span></a></th><th>Registration</th><th>Actions</th></tr></thead>
+<tbody data-rows>{% for enrollment in enrollments %}<tr data-row data-id="{{ enrollment.pk }}" data-reader="{{ enrollment.participant.user.public_name }}" data-team="{{ enrollment.current_team_id|default_if_none:'' }}" data-team-name="{{ enrollment.current_team_name }}"{% if enrollment.can_view_roster_details %} data-search-extra="{{ enrollment.participant.user.northbound_profile.discord_username|default_if_none:'' }}"{% endif %}{% if not enrollment.is_active %} class="inactive-participation"{% endif %}>
+<td data-label="Reader"><div class="participant-cell">{% if enrollment.participant.user.northbound_profile.avatar_url %}<img class="profile-picture" src="{{ enrollment.participant.user.northbound_profile.avatar_url }}" alt="">{% else %}<span class="profile-picture profile-picture-fallback">{{ enrollment.participant.user.public_name|first|upper }}</span>{% endif %}<strong><a href="{% url 'challenge-participant-detail' month.group.slug month.pk enrollment.participant.pk %}">{{ enrollment.participant.user.public_name }}</a></strong></div></td>
+<td data-label="Team">{% if enrollment.can_edit_team %}<label class="visually-hidden" for="participant-team-{{ enrollment.pk }}">Team for {{ enrollment.participant.user.public_name }}</label><select id="participant-team-{{ enrollment.pk }}" data-team-select disabled><option value="">Unassigned</option>{% if enrollment.current_team_archived or not enrollment.can_assign_team and enrollment.current_team_id %}<option value="{{ enrollment.current_team_id }}" selected disabled>{{ enrollment.current_team_name }}</option>{% endif %}{% if enrollment.can_assign_team %}{% for team in teams %}<option value="{{ team.pk }}"{% if team.pk == enrollment.current_team_id %} selected{% endif %}>{{ team.name }}</option>{% endfor %}{% endif %}</select>{% else %}{{ enrollment.current_team_name|default:'Unassigned' }}{% endif %}</td>
+<td data-label="Registration">{% if enrollment.is_active %}<span class="pill status-badge status-success">Active</span>{% else %}<span class="pill status-badge status-inactive">{{ enrollment.get_inactive_reason_display }}</span>{% endif %}{% for warning in enrollment.checkpoint_warnings %}<span class="checkpoint-warning">Below {{ warning.threshold_percentage }}% checkpoint · {{ warning.checkpoint.scheduled_at|date:'M j' }}</span>{% endfor %}</td>
+<td data-label="Actions"><div class="planning-actions">{% include 'core/includes/participant_team_actions.html' %}</div></td></tr>{% empty %}<tr><td colspan="4"><div class="empty-state">No participants are enrolled in this Challenge yet.</div></td></tr>{% endfor %}</tbody></table></div>
+<p class="empty-state" data-empty hidden>No participants match your search or Team filter.</p>
+{% if can_manage_teams %}<div class="participant-save-row"><span data-pending-count role="status">No unsaved changes</span><button class="button primary" data-save disabled>Save Changes</button></div>{% endif %}
+</div>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/participant_management.js' %}?v=2" defer></script>{% endblock %}

@@ -6,7 +6,8 @@
 {% include 'core/includes/team_identity_header.html' %}
 {% if can_access_team_branding %}<nav class="action-row" aria-label="Team settings"><a class="button secondary" href="{% url 'team-branding' group.slug month.pk team.pk %}">{% if team_branding_editable %}Team Branding Settings{% else %}View Team Branding{% endif %}</a></nav>{% endif %}
 {% if can_generate_reader_rumble %}<div class="action-row"><a class="button secondary" href="{% url 'reader-rumble' group.slug month.pk team.pk %}">Reader Rumble</a></div>{% endif %}
-<div class="stats two-stats team-detail-summary"><div class="stat"><span>Current Readers</span><strong>{{ full_roster_count }}</strong></div><div class="stat" data-team-total-card><span>Team Total</span>{% if can_view_team_standings %}<strong data-team-total>{{ team_total_display }}</strong><small>{% if show_bonuses %}Base + Bonus{% else %}Base Pages{% endif %}</small>{% else %}<strong>—</strong><small>Team total hidden</small>{% endif %}</div></div>
+<div class="stats two-stats team-detail-summary"><div class="stat"><span>Current Readers</span><strong>{{ full_roster_count }}</strong></div><div class="stat" data-team-total-card><span>Team Total</span>{% if can_view_team_standings %}<strong data-team-total data-team-direct-points="{{ direct_team_points }}">{{ team_total_display }}</strong><small>{% if show_bonuses %}Base + Bonus{% else %}Base Pages{% endif %}</small>{% else %}<strong>—</strong><small>Team total hidden</small>{% endif %}</div></div>
+{% if direct_team_points %}<p class="muted">Includes {{ direct_team_points }} direct Team Game points, separate from Reader contributions.</p>{% endif %}
 {% if team_report_data != None %}{{ team_report_data|json_script:"team-report-data" }}{% endif %}
 {% if team_books %}
 <div class="team-view-switch" role="group" aria-label="Team view" hidden>

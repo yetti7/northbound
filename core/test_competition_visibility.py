@@ -173,8 +173,8 @@ class CompetitionVisibilityMatrixTests(TestCase):
                     for helper in (can_view_team_standings, can_view_reader_scores):
                         self.assertTrue(helper(self.users['member'], self.month, team=self.north))
                     listing = self.client.get(reverse('team-list', args=[self.group.slug, self.month.pk]))
-                    self.assertContains(listing, '<strong>330</strong> verified pages')
-                    self.assertContains(listing, '<strong>440</strong> verified pages')
+                    self.assertContains(listing, '<strong>330</strong> competitive points')
+                    self.assertContains(listing, '<strong>440</strong> competitive points')
                     detail = self.client.get(self.month.get_absolute_url())
                     self.assertEqual(len(detail.context['comparison_teams']), 2)
                     self.assertContains(detail, '<strong>330</strong>')

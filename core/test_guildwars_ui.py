@@ -46,8 +46,8 @@ class ThemeEligibilityTests(TestCase):
         data = dict(version='not-used-for-form-validation', title=item.title, author=item.author,
             completed_on='2026-11-08', submitted_pages=100, themes=[])
         form = SubmissionCorrectionForm(data, instance=copy(item), month=self.month)
-        self.assertFalse(form.is_valid())
-        self.assertIn('confirm_theme_removal', form.errors)
+        self.assertTrue(form.is_valid(),form.errors)
+        # Initial form is score-neutral; services still require one impact confirmation.
         claim.refresh_from_db()
         self.assertEqual(claim.status, 'approved')
         self.assertEqual(before, list(ModifierProvenance.objects.values()))

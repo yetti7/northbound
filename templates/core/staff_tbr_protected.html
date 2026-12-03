@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Protected TBR correction · {{ month.name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/tbr_management.css' %}">{% endblock %}
+{% block content %}<section class="form-card tbr-management"><h1>Protected TBR corrections</h1>
+{% if entry %}<p>{{ participant.user.public_name }} · Position {{ entry.position }} · {{ entry.title_snapshot }}</p>{% endif %}
+<div class="notice tbr-protection"><h2>Why this entry is protected</h2><p>{{ reason }}</p></div>{% for submission in submissions %}<p><a class="button" href="{% url 'submission-manage' month.group.slug month.pk submission.pk %}?section=review">Review {{ submission.title }} and qualifications</a> · {{ submission.get_status_display }}</p>{% empty %}<p>No associated book correction is available within your current permissions and lifecycle. Ask an authorized Challenge reviewer to inspect the reference.</p>{% endfor %}
+<p>Entry history and frozen awards are preserved.</p>
+<a class="button secondary" href="{{ manage_url }}">Back to Manage TBR</a></section>{% endblock %}

@@ -30,10 +30,10 @@ SALT = 'northbound.submission-correction.v1'
 FIELDS = ('title', 'author', 'catalog_book_id', 'catalog_edition_id', 'scoring_catalog_edition_id',
           'submitted_pages', 'metadata_pages', 'approved_pages', 'completed_on', 'book_format',
           'status', 'verification_method', 'verification_url', 'bonus_pages', 'final_scored_pages',
-          'reviewed_by_id', 'reviewed_at', 'selected_botm_book_id', 'selected_tbr_book_id', 'reader_intent')
+          'reviewed_by_id', 'reviewed_at', 'review_notes', 'reference_url', 'selected_botm_book_id', 'selected_tbr_book_id', 'reader_intent')
 CLAIM_FIELDS = ('id', 'theme_id', 'status', 'approved_bonus_pages', 'award_finalized', 'award_rule',
                 'award_version', 'award_percentage', 'award_basis_pages', 'award_bonus_pages')
-ALLOWED = {'title', 'author', 'catalog_edition_id', 'page_count', 'completed_on', 'theme_ids', 'theme_responses', 'association_mode', 'bingo_prompt_id', 'scavenger_prompt_id', 'prompt_decisions', 'prompt_rejection_reasons'}
+ALLOWED = {'title', 'author', 'catalog_edition_id', 'page_count', 'completed_on', 'theme_ids', 'theme_responses', 'association_mode', 'bingo_prompt_id', 'scavenger_prompt_id', 'prompt_decisions', 'prompt_rejection_reasons', 'recorded_pages', 'approved_page_count', 'book_format', 'reference_url', 'verification_url', 'review_notes'}
 PER_BOOK = (ModifierProvenance.SourceType.THEME_BONUS, ModifierProvenance.SourceType.TBR_BOOK,
             ModifierProvenance.SourceType.BOTM_BOOK)
 
@@ -80,9 +80,11 @@ def _reader_state(submission):
 
 
 def _fingerprint(submission):
+    from .bingo_tbr import exclusive
     state = _reader_state(submission)
     state['month'] = (submission.month.status, submission.month.starts_on, submission.month.ends_on,
-                      submission.month.tbr_enabled, submission.month.botm_enabled)
+                      submission.month.tbr_enabled, submission.month.botm_enabled,
+                      exclusive(submission))
     # Matching inputs only: a display refresh must not invalidate a correction.
     state['tbr_evidence'] = _rows(PersonalTBRBook.objects.filter(
         personal_tbr__enrollment__month_id=submission.month_id,
@@ -219,6 +221,27 @@ def _apply_fields(submission, changes, edition_data):
             if valid_pages:
                 submission.submitted_pages = pages
                 if submission.status == 'approved': submission.approved_pages = pages
+    for key, field in (('recorded_pages', 'submitted_pages'), ('approved_page_count', 'approved_pages')):
+        if key in changes:
+            value = changes[key]
+            if type(value) is not int or not 0 < value <= 2147483647:
+                raise ValidationError('Enter a positive whole-number page count.')
+            if key == 'approved_page_count':
+                if old_status != 'approved':
+                    raise ValidationError('Approve a pending book through the audit decision.')
+                submission.verification_method = 'manual'
+            setattr(submission, field, value)
+    if 'book_format' in changes:
+        if changes['book_format'] not in BookSubmission.Format.values:
+            raise ValidationError('Choose an existing reading format.')
+        if submission.verification_method != 'manual' and changes['book_format'] != submission.book_format:
+            raise ValidationError('A verified Hardcover edition determines its format. Use the existing edition correction.')
+        submission.book_format = changes['book_format']
+    for field in ('reference_url', 'verification_url', 'review_notes'):
+        if field in changes:
+            if not isinstance(changes[field], str):
+                raise ValidationError('Enter valid book information.')
+            setattr(submission, field, changes[field].strip())
     for name in ('title', 'author'):
         if name in changes:
             if not isinstance(changes[name], str): raise ValidationError(f'Enter a valid {name}.')
@@ -271,6 +294,7 @@ def _theme_plan(submission, changes):
 
 def _themes(submission, actor, plan):
     claims, themes, eligible_ids, responses = plan
+    existing_ids = set(claims)
     for theme in themes.values():
         if theme.pk not in claims:
             claims[theme.pk] = ThemeClaim.objects.create(submission=submission, theme=theme,
@@ -279,9 +303,14 @@ def _themes(submission, actor, plan):
         previous_status=claim.status
         claim.submission = submission
         qualifies = key in eligible_ids
+        # Retained selections are not new review decisions. In particular, an
+        # unrelated edit must never approve or attribute a pending claim.
+        if key in existing_ids and qualifies and previous_status == 'pending':
+            continue
         claim.status = ('approved' if submission.status == 'approved' else 'pending') if qualifies else 'rejected'
-        claim.reviewed_by = actor
-        claim.reviewed_at = timezone.now()
+        if (key not in existing_ids or claim.status != previous_status) and claim.status != 'pending':
+            claim.reviewed_by = actor
+            claim.reviewed_at = timezone.now()
         if claim.status == 'approved':
             claim.approved_bonus_pages = establish_theme_award(claim, correction=claim.award_finalized)
         else:
@@ -319,8 +348,10 @@ def _promote_released_matches(submission, released_tbr, released_botm):
 
 
 @sensitive_variables('hardcover_token')
-def correct_submission(*, submission, actor, changes, version, hardcover_token=None, _preview=False, _expected_impact=None):
-    if connection.in_atomic_block:
+def correct_submission(*, submission, actor, changes, version, hardcover_token=None, _preview=False, _expected_impact=None, _request_transaction=False):
+    if _request_transaction and ('catalog_edition_id' in changes or hardcover_token is not None):
+        raise ValidationError('Request corrections cannot perform provider lookups inside a transaction.')
+    if connection.in_atomic_block and not _request_transaction:
         raise ValidationError('Begin correction outside an existing write transaction.')
     if not isinstance(changes, dict) or set(changes) - ALLOWED:
         raise ValidationError('Unsupported correction fields.')
@@ -332,11 +363,16 @@ def correct_submission(*, submission, actor, changes, version, hardcover_token=N
     if prompt_selections or changes.get("prompt_decisions"): require_ready()
     current = _load(submission.pk)
     _authorize(actor, current)
+    if 'review_notes' in changes:
+        from .permissions import can_review_submission
+        if not can_review_submission(actor, current):
+            raise PermissionDenied('Review-note authority is required.')
     _check_version(current, actor, version)
     if changes.get('association_mode') == 'only' and changes['catalog_edition_id'] == current.catalog_edition_id:
         raise ValidationError('Choose a different edition for Associate Only, or keep the current association.')
     edition_data = _prepare_edition(current, changes, hardcover_token)
-    with transaction.atomic(), observe_book_changes(submission):
+    from .completion_reconciliation import correction_scope,correction_domains,totals
+    with transaction.atomic(), observe_book_changes(submission), correction_scope(current,actor,correction_domains(current,changes)):
         try: actor = get_user_model().objects.get(pk=actor.pk)
         except get_user_model().DoesNotExist: raise PermissionDenied('Correction authority is unavailable.') from None
         from .models import ChallengeMonth
@@ -347,13 +383,22 @@ def correct_submission(*, submission, actor, changes, version, hardcover_token=N
             raise ValidationError('The submission was removed. Reload before correcting.') from None
         current = _load(submission.pk)
         _authorize(actor, current)
+        if 'review_notes' in changes:
+            from .permissions import can_review_submission
+            if not can_review_submission(actor, current):
+                raise PermissionDenied('Review-note authority is required.')
         _check_version(current, actor, version)
         if changes.get("association_mode") != "only" and is_active_floater(current.month, current.participant_id):
             raise ValidationError("Active Floater scores cannot be changed through ordinary corrections.")
         before = _reader_state(current)
+        completion_before=totals(current) if _preview else None
+        impact_before=_correction_impact(current) if _preview else None
         current._prompt_actor = actor
+        neutral=score_neutral_changes(current,changes)
         _apply_fields(current, changes, edition_data)
-        if changes.get('association_mode') == 'only':
+        if neutral is not None:
+            current.save(update_fields=list(neutral))
+        elif changes.get('association_mode') == 'only':
             current.save()
         else:
             theme_plan = _theme_plan(current, changes)
@@ -400,6 +445,9 @@ def correct_submission(*, submission, actor, changes, version, hardcover_token=N
                 _promote_released_matches(current, released_tbr, released_botm)
             if before['submission']['completed_on'] != current.completed_on:
                 ModifierProvenance.objects.filter(submission=current, source_type__in=PER_BOOK).update(effective_date=current.completed_on)
+            if current.month.status=='archived':
+                from .immersive import synchronize_awards
+                synchronize_awards(current,correction_actor=actor)
             refresh_submission_score(current)
         current.refresh_from_db()
         after = _reader_state(current)
@@ -407,7 +455,8 @@ def correct_submission(*, submission, actor, changes, version, hardcover_token=N
         if _expected_impact is not None and impact != _expected_impact:
             raise ValidationError('The correction preview changed. Preview again before confirming.')
         if _preview:
-            result = {'before': before, 'after': after, 'impact': impact,
+            result = {'before': before, 'after': after, 'impact': impact, 'impact_before': impact_before,
+                      'completion_before':completion_before,'completion_after':totals(current),
                       'selected': str(current.catalog_edition) if current.catalog_edition_id else '',
                       'scoring': str(current.scoring_catalog_edition) if current.scoring_catalog_edition_id else ''}
             transaction.set_rollback(True)
@@ -420,6 +469,48 @@ def correct_submission(*, submission, actor, changes, version, hardcover_token=N
                 'before': before, 'after': after,
             }))
         return current
+
+
+def correct_pending_for_audit(*, submission, actor, changes):
+    """Transaction-aware, provider-free path using the shared correction primitives.
+    Caller owns the Challenge/book locks and validates the signed pre-edit audit.
+    """
+    if not connection.in_atomic_block or submission.status != 'pending':
+        raise ValidationError('Inline initial corrections require a locked Pending audit.')
+    _authorize(actor, submission)
+    allowed = {'title', 'author', 'book_format', 'recorded_pages', 'reference_url', 'completed_on',
+               'theme_ids', 'theme_responses', 'bingo_prompt_id', 'scavenger_prompt_id'}
+    if set(changes) - allowed:
+        raise ValidationError('Use the protected correction preview for these fields.')
+    if (submission.theme_claims.filter(award_finalized=True).exists()
+            or submission.modifier_provenance.exists()
+            or submission.prompt_claims.exclude(earning_evidence={}).exists()):
+        raise ValidationError('Existing earned evidence requires a protected correction preview.')
+    if is_active_floater(submission.month, submission.participant_id):
+        raise ValidationError('Active Floater corrections require the existing protected workflow.')
+    before = _reader_state(submission)
+    _apply_fields(submission, changes, None)
+    plan = _theme_plan(submission, changes)
+    from .prompt_reservations import replace_selections
+    selections = {kind: changes[kind + '_prompt_id'] for kind in ('bingo', 'scavenger') if kind + '_prompt_id' in changes}
+    replace_selections(submission=submission, actor=actor, selections=selections)
+    submission._prompt_actor = actor
+    submission.save()
+    _themes(submission, actor, plan)
+    if any(before['submission'][key] != getattr(submission,key)
+           for key in ('title','author','completed_on')):
+        synchronize_tbr(submission)
+        synchronize_botm(submission)
+    for theme_id, response in changes.get('theme_responses', {}).items():
+        claim = submission.theme_claims.filter(theme_id=theme_id, status='pending').first()
+        if claim and claim.response != response:
+            claim.response = response.strip()
+            claim.full_clean()
+            claim.save(update_fields=['response'])
+    AuditEvent.objects.create(actor=actor, group=submission.month.group, action='submission.corrected',
+        object_type='BookSubmission', object_id=str(submission.pk),
+        summary=_json({'context': 'initial_audit', 'before': before, 'after': _reader_state(submission)}))
+    return submission
 
 
 PREVIEW_SALT = 'northbound.correction-preview.v1'
@@ -448,9 +539,26 @@ def _correction_impact(submission):
     return json.loads(_json(data))
 
 
-def preview_correction(*, submission, actor, changes, version, hardcover_token=None):
+
+def score_neutral_changes(submission, changes):
+    """Only links/notes may bypass scoring reconciliation; ignore unchanged form values."""
+    effective=dict(changes)
+    for field in ('completed_on','title','author','book_format','reference_url','verification_url','review_notes'):
+        if field in effective and effective[field]==getattr(submission,field): effective.pop(field)
+    current_themes=set(submission.theme_claims.exclude(status='rejected').values_list('theme_id',flat=True))
+    if set(effective.get('theme_ids',[]))==current_themes and 'theme_ids' in effective:
+        responses=effective.get('theme_responses',{})
+        claims={c.theme_id:c.response for c in submission.theme_claims.all()}
+        if all(str(key).isdecimal() and int(key) in claims and value==claims[int(key)] for key,value in responses.items()):
+            effective.pop('theme_ids');effective.pop('theme_responses',None)
+    for kind in ('bingo','scavenger'):
+        key=kind+'_prompt_id'
+        if key in effective and effective[key]==submission.prompt_claims.filter(is_current=True,category__kind=kind).values_list('prompt_id',flat=True).first():effective.pop(key)
+    return effective if effective and set(effective)<= {'reference_url','verification_url','review_notes'} else None
+
+def preview_correction(*, submission, actor, changes, version, hardcover_token=None, _request_transaction=False):
     result = correct_submission(submission=submission, actor=actor, changes=changes,
-                                version=version, hardcover_token=hardcover_token, _preview=True)
+                                version=version, hardcover_token=hardcover_token, _preview=True, _request_transaction=_request_transaction)
     current = _load(submission.pk)
     selected_id = changes.get('catalog_edition_id')
     selected = CatalogEdition.objects.select_related('book').get(pk=selected_id) if selected_id else None
@@ -464,7 +572,7 @@ def preview_correction(*, submission, actor, changes, version, hardcover_token=N
 
 
 def apply_previewed_correction(*, submission, actor, changes, version, preview_token,
-                               confirm_approved=False, confirm_work=False, hardcover_token=None):
+                               confirm_approved=False, confirm_work=False, hardcover_token=None, _request_transaction=False):
     try:
         expected = signing.loads(preview_token, salt=PREVIEW_SALT, max_age=600)
     except (signing.BadSignature, TypeError):
@@ -474,7 +582,25 @@ def apply_previewed_correction(*, submission, actor, changes, version, preview_t
         raise ValidationError('Correction preview is stale or the inputs changed. Preview again.')
     if expected['approved_confirmation'] and not confirm_approved:
         raise ValidationError('Confirm the approved submission changes before applying.')
-    if expected['work_changed'] and not confirm_work:
-        raise ValidationError('Confirm the different Hardcover work before applying.')
+    if expected['work_changed'] and not (confirm_approved or confirm_work):
+        raise ValidationError('Confirm these changes before applying.')
     return correct_submission(submission=submission, actor=actor, changes=changes, version=version,
-                              hardcover_token=hardcover_token, _expected_impact=expected['impact'])
+                              hardcover_token=hardcover_token, _expected_impact=expected['impact'], _request_transaction=_request_transaction)
+
+
+def descriptive_preview_is_neutral(preview, changes):
+    """Prove descriptive edits neutral using the existing domain simulation.
+
+    Qualification selections/decisions and edition overrides are never inferred.
+    The signed apply still rechecks the full resulting impact and current state.
+    """
+    allowed={'title','author','book_format','recorded_pages','completed_on',
+             'reference_url','verification_url','review_notes','reason'}
+    if not changes or set(changes)-allowed:return False
+    # Completion dates also move Approved Pages between reporting periods.
+    ignored={'title','author','book_format','submitted_pages',
+             'reference_url','verification_url','review_notes'}
+    before=preview.get('impact_before',{})
+    after=preview['impact']
+    return bool(before) and {k:v for k,v in before.items() if k not in ignored}=={
+        k:v for k,v in after.items() if k not in ignored}

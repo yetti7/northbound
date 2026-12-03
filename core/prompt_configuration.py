@@ -36,6 +36,7 @@ def _persist_exclusion(month,actor):
 
 def _state(month,kind):
     data={'status':month.status,'excluded':automation_excluded(month),
+        'photo_evidence_required':ChallengeMonth.objects.values_list('scavenger_photo_evidence_required',flat=True).get(pk=month.pk) if kind=='scavenger' else None,
         'categories':list(PromptCategory.objects.filter(month=month,kind=kind).values()),
         'prompts':list(ChallengePrompt.objects.filter(category__month=month,category__kind=kind).order_by('pk').values())}
     return hashlib.sha256(json.dumps(data,sort_keys=True,default=str).encode()).hexdigest()
@@ -62,6 +63,18 @@ def _audit(month,kind,actor,action,pk,before,after):
 
 
 class CategoryConfigurationForm(forms.Form):
+    photo_evidence_required=forms.TypedChoiceField(required=False,empty_value=None,
+        choices=[('True','Required'),('False','Optional')],coerce=lambda value:value=='True',
+        label='External photo evidence',help_text='Require a Discord message link for photo submissions.')
+
+    def __init__(self,*args,kind=None,month=None,**kwargs):
+        super().__init__(*args,**kwargs)
+        if kind=='bingo':self.fields.pop('photo_evidence_required')
+        elif month is not None:
+            self.initial['photo_evidence_required']=str(month.scavenger_photo_evidence_required)
+            if self.is_bound and self.add_prefix('photo_evidence_required') not in self.data:
+                self.data=self.data.copy();self.data[self.add_prefix('photo_evidence_required')]=str(month.scavenger_photo_evidence_required)
+
     enabled=forms.BooleanField(required=False,label='Enable category')
     completion_bonus=forms.IntegerField(min_value=0,max_value=2147483647,label='Completion bonus points')
     exclude_automation=forms.BooleanField(required=False,label='Permanently exclude this Challenge from automated Bingo and Scavenger Hunt')
@@ -94,6 +107,8 @@ def _validated(form_type,values):
 def save_category(*,month_id,kind,actor,values,version):
     month,actor=_authorize(month_id,kind,actor,version)
     values=_validated(CategoryConfigurationForm,values)
+    evidence=values.pop('photo_evidence_required')
+    if kind!='scavenger' and evidence is not None:raise ValidationError('Photo evidence is configured under Scavenger Hunt.')
     marker_changed=_persist_exclusion(month,actor)
     excluded=automation_excluded(month) or values['exclude_automation']
     if excluded and values['enabled']:
@@ -108,8 +123,15 @@ def save_category(*,month_id,kind,actor,values,version):
         raise ValidationError('Configure at least one active prompt before enabling this category.')
     category.enabled=values['enabled'];category.completion_bonus=values['completion_bonus']
     after={'enabled':category.enabled,'completion_bonus':category.completion_bonus,'excluded':excluded}
+    if kind=='scavenger':
+        before['photo_evidence_required']=month.scavenger_photo_evidence_required
+        after['photo_evidence_required']=month.scavenger_photo_evidence_required if evidence is None else evidence
     if before==after: return category,marker_changed
-    category.revision+=1;category.save()
+    if not category.pk or {k:v for k,v in before.items() if k!='photo_evidence_required'}!={k:v for k,v in after.items() if k!='photo_evidence_required'}:
+        category.revision+=1;category.save()
+    if kind=='scavenger' and before['photo_evidence_required']!=after['photo_evidence_required']:
+        month.scavenger_photo_evidence_required=after['photo_evidence_required']
+        month.save(update_fields=['scavenger_photo_evidence_required'])
     if excluded and not month.prompt_automation_excluded:
         month.prompt_automation_excluded=True;month.save(update_fields=['prompt_automation_excluded'])
     _audit(month,kind,actor,'prompt.category_updated',category.pk,before,after)

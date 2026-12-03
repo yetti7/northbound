@@ -173,6 +173,10 @@ PostgreSQL are documented deployment choices.
 
 ## Upgrades
 
+For v1.1.4 → v1.1.5, use the [specific upgrade/rollback procedure](V1_1_5_UPGRADE.md).
+It covers core 0091–0098, SQLite deleted-ID preservation, new renderer/Excel runtime
+payload and the required database/media/configuration compatibility snapshot.
+
 Plan a maintenance window; there is no zero-downtime or automatic rollback guarantee.
 
 1. Read target release notes and obtain matching Compose/example files. Review

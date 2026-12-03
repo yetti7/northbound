@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block title %}{{ action_label }} · {{ game.name }}{% endblock %}
+{% block content %}<section class="form-card"><p class="eyebrow">{{ month.name }} · {{ application.target_label }}</p><h1>{{ action_label }}</h1>
+<p>{{ application.game_name_snapshot }} · {{ application.amount }} points · {{ application.get_target_type_display }}</p>
+<p class="muted">Original maximum: {{ application.advertised_bonus_pages_snapshot }} points.</p>
+{% if unavailable_reason %}<p class="notice">{{ unavailable_reason }}</p><a class="button secondary" href="{% url 'game-detail' month.group.slug month.pk game.pk %}">Back to Game</a>{% else %}<form method="post" class="stacked-form">{% csrf_token %}{{ form.non_field_errors }}
+{% if preview %}<dl class="details"><dt>{{ preview.unit }}</dt><dd>{{ preview.before }} → {{ preview.after }} ({{ preview.change|stringformat:'+d' }})</dd></dl><p>Original targets, effective dates and earning history are preserved.</p>{% if operation == 'correct' %}{% for field in form %}{{ field.as_hidden }}{% endfor %}{% else %}{{ form.as_p }}{% endif %}<button class="button primary" name="action" value="confirm">Confirm change</button>
+{% else %}{{ form.as_p }}<button class="button primary" name="action" value="preview">Review impact</button>{% endif %}
+<a class="button secondary" href="{% url 'game-detail' month.group.slug month.pk game.pk %}">Cancel</a></form>{% endif %}</section>{% endblock %}

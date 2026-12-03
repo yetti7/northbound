@@ -66,14 +66,14 @@ class PersonalTBRCoverTests(TransactionTestCase):
         type(self.tbr).objects.filter(pk=self.tbr.pk).update(confirmed_at=None)
         self.update(upload=self.image())
         response=self.client.get(reverse('personal-tbr-detail',args=['hotfix',self.month.pk]))
-        self.assertContains(response,'Change Cover')
-        self.assertContains(response,'has not been locked yet')
+        self.assertContains(response,'class="tbr-cover-action"')
+        self.assertContains(response,'Unconfirmed')
         self.assertContains(response,self.url)
 
     def test_locked_cards_and_upload_page_show_separate_artwork_controls(self):
         response=self.client.get(reverse('personal-tbr-detail',args=['hotfix',self.month.pk]))
-        self.assertContains(response,'Upload Cover',count=18) # Visible label and accessible label, nine cards.
-        self.assertContains(response,'selections are permanently locked')
+        self.assertContains(response,'class="tbr-cover-action"',count=9) # Visible label and accessible label, nine cards.
+        self.assertContains(response,'Reader Locked')
         response=self.client.get(self.url)
         self.assertContains(response,'multipart/form-data')
         self.assertNotContains(response,'name="title_snapshot"')
@@ -238,6 +238,8 @@ class PersonalTBRCoverTests(TransactionTestCase):
         self.assertEqual(self.update(remove=True).effective_display_cover_url,'https://example.com/refreshed.jpg')
 
     def test_unlocked_draft_replacement_with_same_books_retains_override(self):
+        type(self.month).objects.filter(pk=self.month.pk).update(status='upcoming')
+        self.month.refresh_from_db()
         from .personal_tbr import replace_draft_personal_tbr, _book_values
         type(self.tbr).objects.filter(pk=self.tbr.pk).update(confirmed_at=None)
         custom=self.update(upload=self.image()).custom_cover.name

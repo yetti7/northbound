@@ -4,7 +4,7 @@
 {% block content %}
 <section class="form-card task-card recovery-confirmation"><span class="pill status-badge {% if tier == 3 %}status-attention{% else %}status-warning{% endif %}">Platform Recovery · Tier {{ tier }}</span><h1>{{ title }}</h1><p class="lede">{{ description }}</p>
 {% if recovery_checkpoint %}{% timezone platform_timezone %}<div class="card"><p class="eyebrow">{% if recovery_checkpoint.recovery_hold %}Recovery Hold · Automatic evaluation paused{% else %}Checkpoint Configuration{% endif %}</p><dl class="details"><dt>Challenge</dt><dd>{{ recovery_checkpoint.month.name }}</dd><dt>Order</dt><dd>{{ recovery_checkpoint.position }}</dd><dt>Scheduled</dt><dd>{{ recovery_checkpoint.scheduled_at|date:"M j, Y g:i a" }}</dd><dt>Threshold</dt><dd>{{ recovery_checkpoint.threshold_percentage }}%</dd><dt>Progress</dt><dd>{{ recovery_checkpoint.get_progress_basis_display }}</dd><dt>Target</dt><dd>{{ recovery_checkpoint.get_target_basis_display }}{% if recovery_checkpoint.fixed_target_pages %} · {{ recovery_checkpoint.fixed_target_pages }} pages{% endif %}</dd>{% if recovery_checkpoint.evaluated_at %}<dt>Evaluated</dt><dd>{{ recovery_checkpoint.evaluated_at|date:"M j, Y g:i a" }}</dd>{% endif %}</dl></div>{% endtimezone %}{% endif %}
-{% if impact %}<div class="notice {% if tier == 3 %}error{% endif %}"><h2>Current Impact Preview</h2>{% for warning in impact.warnings %}<p><strong>{{ warning }}</strong></p>{% endfor %}<dl class="details">{% for item in impact.items %}<dt>{{ item.label }}</dt><dd>{{ item.count }}</dd>{% endfor %}</dl><p class="muted">Counts are recalculated from the locked target immediately before execution. Recovery History records the executed counts.</p></div>{% endif %}
+{% if impact %}<div class="notice {% if tier == 3 %}error{% endif %}"><h2>Repair impact</h2>{% for warning in impact.warnings %}<p><strong>{{ warning }}</strong></p>{% endfor %}<dl class="details">{% for item in impact.items %}<dt>{{ item.label }}</dt><dd>{{ item.count }}</dd>{% endfor %}</dl><p class="muted">The confirmed action is rechecked before it runs.</p></div>{% endif %}
 {% if backup_advisory %}{% timezone platform_timezone %}<div class="card"><p class="eyebrow">Backup Advisory</p>{% if backup_advisory.is_recent %}<p><strong>Recent backup: Yes</strong> — {{ backup_advisory.newest_at|date:"M j, Y g:i a" }}</p>{% else %}<p><strong>No recent backup found.</strong>{% if backup_advisory.exists %} Newest stored backup: {{ backup_advisory.newest_at|date:"M j, Y g:i a" }}.{% endif %}</p>{% endif %}<p>This is informational and does not block recovery. <a href="{% url 'platform-backups' %}">Manage Stored Backups →</a></p></div>{% endtimezone %}{% endif %}
 {% if score_preview %}
 <div class="card">
@@ -15,8 +15,9 @@
     {% for team_id, points in score_preview.team_score_before.items %}<dt>Team {{ team_id }} before</dt><dd>{{ points }}</dd>{% endfor %}
     {% for team_id, points in score_preview.team_score_after.items %}<dt>Team {{ team_id }} after</dt><dd>{{ points }}</dd>{% endfor %}
   </dl>
-  <h3>Awards after restoration</h3>
+  <details><summary>Scoring record details</summary>
   <ul>{% for award in score_preview.awards %}<li>{{ award.source_type }} · {{ award.amount }} pages · {{ award.source_reference }}</li>{% empty %}<li>No active awards.</li>{% endfor %}</ul>
+  </details>
   {% if score_preview.held_credit %}<h3>Credit held for review</h3><ul>{% for hold in score_preview.held_credit %}<li>{{ hold }}</li>{% endfor %}</ul>{% endif %}
 </div>
 {% endif %}

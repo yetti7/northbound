@@ -1,0 +1,13 @@
+Release Northbound v1.1.5
+
+Unify book review and corrections; simplify Reader and staff TBR management while
+preserving independent decisions, historical identities and completion awards.
+
+Add configurable Challenge rules, direct Team Game credit, participant assignment
+and Excel export, and scoped Team Reader Rumble Discord reporting in one container.
+
+Include migrations 0091-0098 with SQLite ID preservation, pinned renderer/font
+packaging, current documentation, release notes and database-compatible rollback.
+
+Validation: 2833 Django tests (2831 passed, 2 SQLite feature skips); 38 JavaScript
+checks passed. Reuse accepted upgrade, runtime, browser and Discord evidence.

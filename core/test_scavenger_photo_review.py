@@ -214,10 +214,10 @@ class PhotoReviewTests(TestCase):
         with override_settings(NORTHBOUND_PROMPT_RESERVATIONS_READY=False):
             with self.assertRaises(ValidationError):self.review(photo)
             self.assertFalse(pending_review_photos(self.actor,self.month).exists())
-        for stage in ['draft','upcoming','completed','archived']:
+        for stage in ['draft','upcoming','archived']:
             ChallengeMonth.objects.filter(pk=self.month.pk).update(status=stage);photo.month.refresh_from_db()
             with self.assertRaises(PermissionDenied):self.review(photo)
-        ChallengeMonth.objects.filter(pk=self.month.pk).update(status='finalizing');photo.month.refresh_from_db()
+        ChallengeMonth.objects.filter(pk=self.month.pk).update(status='completed');photo.month.refresh_from_db()
         self.assertEqual(self.review(photo).status,'approved')
 
     def test_disabled_category_and_november_no_award(self):

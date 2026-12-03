@@ -1,3 +1,7 @@
+from . import participant_export_views
+from . import participant_management_views
+from .team_discord_views import settings as team_discord_settings
+from .game_reward_change_views import award_change
 from .reader_rumble import reader_rumble
 from .photo_views import photo_create, photo_edit, photo_detail, photo_withdraw, photo_review, photo_correct, photo_credit_action
 from .prompt_progress_views import prompt_progress
@@ -16,6 +20,7 @@ from .recap_views import recap_dashboard, recap_wrapped
 from .reader_rejection_views import acknowledge_notice
 
 urlpatterns = [
+    path('groups/<slug:group_slug>/months/<int:month_pk>/teams/<int:team_pk>/discord/',team_discord_settings,name='team-discord-settings'),
     path('attention/rejections/<int:pk>/acknowledge/',acknowledge_notice,name='rejection-acknowledge'),
     path('groups/<slug:group_slug>/months/<int:month_pk>/teams/<int:team_pk>/reader-rumble/', reader_rumble, name='reader-rumble'),
     path('groups/<slug:group_slug>/months/<int:month_pk>/photos/<int:pk>/correct/',photo_correct,name='photo-correct'),
@@ -42,6 +47,7 @@ urlpatterns = [
     path("health/", views.health, name="health"),
     path("config/login/", views.RootLoginView.as_view(), name="config-login"),
     path("config/", views.config_dashboard, name="config-dashboard"),
+    path("config/tbr/", views.platform_tbr_management, name="platform-tbr-management"),
     path("config/owners/", views.platform_owner_list, name="platform-owner-list"),
     path("config/owners/new/", views.platform_owner_create, name="platform-owner-create"),
     path("config/owners/<int:pk>/status/", views.platform_owner_status_toggle, name="platform-owner-status-toggle"),
@@ -188,14 +194,21 @@ urlpatterns = [
     path("groups/<slug:group_slug>/months/<int:month_pk>/announcement/", views.month_announcement_update, name="month-announcement-update"),
     path("groups/<slug:group_slug>/months/<int:pk>/delete/", views.month_delete, name="month-delete"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/participants/", views.month_participant_list, name="month-participant-list"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/participants/export/", participant_export_views.export, name="month-participant-export"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/participants/teams/save/", participant_management_views.save, name="month-participant-teams-save"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/themes/", views.theme_list, name="theme-list"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/themes/new/", views.theme_create, name="theme-create"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/themes/<int:pk>/edit/", views.theme_edit, name="theme-edit"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/games/", views.game_list, name="game-list"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/botm/", views.botm_list, name="botm-list"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/participants/<int:pk>/tbr/entries/add/", views.staff_tbr_entry, name="staff-tbr-entry-add"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/participants/<int:pk>/tbr/entries/<int:book_pk>/<str:operation>/", views.staff_tbr_entry, name="staff-tbr-entry"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/participants/<int:pk>/tbr/", views.staff_challenge_tbr, name="staff-challenge-tbr"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/participants/<int:pk>/tbr/books/<int:book_pk>/edit/", views.staff_challenge_tbr_book_edit, name="staff-challenge-tbr-book-edit"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/participants/<int:pk>/tbr/catalog/", views.staff_challenge_tbr_catalog, name="staff-challenge-tbr-catalog"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/personal-tbr/entries/add/", views.personal_tbr_entry, name="personal-tbr-entry-add"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/personal-tbr/entries/<int:book_pk>/<str:operation>/", views.personal_tbr_entry, name="personal-tbr-entry"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/personal-tbr/edit/", views.personal_tbr_edit, name="personal-tbr-edit"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/personal-tbr/", views.personal_tbr_detail, name="personal-tbr-detail"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/botm/add/", views.botm_book_create, name="botm-book-create"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/botm/catalog/", views.botm_catalog, name="botm-catalog"),
@@ -215,6 +228,7 @@ urlpatterns = [
     path("groups/<slug:group_slug>/months/<int:month_pk>/games/<int:pk>/", views.game_detail, name="game-detail"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/games/<int:pk>/rewards/apply/", views.game_reward_apply, name="game-reward-apply"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/games/<int:pk>/rewards/<int:application_pk>/void/", views.game_reward_void, name="game-reward-void"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/games/<int:pk>/rewards/<int:application_pk>/<str:operation>/", award_change, name="game-reward-change"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/games/<int:pk>/edit/", views.game_edit, name="game-edit"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/games/<int:pk>/status/", views.game_active_toggle, name="game-active-toggle"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/games/<int:pk>/delete/", views.game_delete, name="game-delete"),
@@ -251,6 +265,7 @@ urlpatterns = [
     path("groups/<slug:group_slug>/months/<int:month_pk>/activity/", views.submission_activity, name="submission-activity"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/submissions/<int:pk>/reader/", reader_submission_views.detail, name="reader-submission"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/submissions/<int:pk>/reader/edit/", reader_submission_views.edit, name="reader-submission-edit"),
+    path("groups/<slug:group_slug>/months/<int:month_pk>/submissions/<int:pk>/reader/correction/", reader_submission_views.correction_request, name="reader-correction-request"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/submissions/<int:pk>/history/", views.submission_history, name="submission-history"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/reviews/<int:pk>/", views.submission_review, name="submission-review"),
     path("groups/<slug:group_slug>/months/<int:month_pk>/submissions/<int:pk>/restore/", views.submission_restore, name="submission-restore"),

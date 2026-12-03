@@ -36,7 +36,7 @@ class SubmissionManagementTests(TransactionTestCase):
     def test_panel_forms_permissions_and_existing_tbr_adjudication(self):
         item=self.submission();host=self.actor();self.client.force_login(host)
         response=self.client.get(self.route_url('submission-manage',item))
-        for label in ['Edit Book','Qualifications','History']:
+        for label in ['Edition &amp; advanced details','Personal TBR','History']:
             self.assertContains(response,label)
         self.assertContains(self.client.get(self.route_url('submission-manage',item)+'?section=history'),'<summary>View History</summary>',html=True)
         pages=self.client.get(self.route_url('submission-fix-pages',item))
@@ -129,8 +129,6 @@ class SubmissionManagementTests(TransactionTestCase):
             data['preview_token']=response.context['form']['preview_token'].value()
             self.assertEqual(self.client.post(url,data).status_code,200)
             data['confirm_approved']='on'
-            self.assertEqual(self.client.post(url,data).status_code,200)
-            data['confirm_work']='on'
             self.assertEqual(self.client.post(url,data).status_code,302)
         item.refresh_from_db();self.assertEqual((item.title,item.approved_pages),('Selected book',673))
 
@@ -175,11 +173,13 @@ class SubmissionManagementTests(TransactionTestCase):
             if role=='team_leader':
                 TeamAssignment.objects.filter(team=self.team,participant=self.reader).update(ended_at=timezone.now())
                 self.assertEqual(self.client.get(self.route_url('submission-fix-pages',item)).status_code,403)
-        # A permitted actor still cannot correct completed Challenges.
+        # Completed corrections retain scope; Archived remains Platform-only.
         self.client.force_login(get_user_model().objects.get(username='edit-owner'))
         self.month.__class__.objects.filter(pk=self.month.pk).update(status='finalizing')
         self.assertEqual(self.client.get(self.route_url('submission-fix-pages',item)).status_code,200)
         self.month.__class__.objects.filter(pk=self.month.pk).update(status='completed')
+        self.assertEqual(self.client.get(self.route_url('submission-fix-pages',item)).status_code,200)
+        self.month.__class__.objects.filter(pk=self.month.pk).update(status='archived')
         self.assertEqual(self.client.get(self.route_url('submission-fix-pages',item)).status_code,403)
 
     def test_history_is_staff_scoped_and_sanitized(self):
@@ -205,7 +205,7 @@ class SubmissionManagementTests(TransactionTestCase):
         self.month.__class__.objects.filter(pk=self.month.pk).update(status='completed')
         self.assertEqual(self.client.get(url).status_code,200)
         self.assertNotContains(self.client.get(self.route_url('submission-manage',item)),'Fix Pages / Themes')
-        self.assertEqual(self.client.get(self.route_url('submission-fix-pages',item)).status_code,403)
+        self.assertEqual(self.client.get(self.route_url('submission-fix-pages',item)).status_code,200)
 
     def test_compact_editor_combined_correction_previews_and_keeps_unchanged_fields(self):
         item = self.submission()
@@ -389,4 +389,4 @@ class SubmissionManagementTests(TransactionTestCase):
         self.client.force_login(self.reader.user)
         response = self.client.get(overview)
         self.assertNotContains(response, feed)
-        self.assertContains(response, self.route_url("submission-history", item))
+        self.assertContains(response, self.route_url("reader-submission", item))

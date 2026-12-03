@@ -643,12 +643,16 @@ class ModifierDomainRecoveryTests(TestCase):
                     self.client.force_login(self.group_owner.user if name in {
                         "month-edit", "challenge-host-list", "challenge-host-end",
                     } else self.host_user)
-                    self.assertEqual(self.client.post(reverse(name, args=[*month_args, *suffix]), data).status_code, 403)
+                    expected=403
+                    if status==ChallengeMonth.Status.COMPLETED:
+                        expected={'game-reward-void':200,'staff-challenge-tbr':200,'staff-challenge-tbr-catalog':503}.get(name,403)
+                    self.assertEqual(self.client.post(reverse(name,args=[*month_args,*suffix]),data).status_code,expected)
             with self.assertRaisesMessage(ValidationError, "read-only"):
                 synchronize_challenge(self.month)
-            with self.assertRaisesMessage(ValidationError, "read-only"):
-                void_game_reward(application=self.application, actor=self.host_user, reason="Ordinary void")
-            with self.assertRaisesMessage(ValidationError, "read-only"):
+            if status==ChallengeMonth.Status.ARCHIVED:
+                with self.assertRaises(ValidationError):
+                    void_game_reward(application=self.application, actor=self.host_user, reason='Ordinary void')
+            with self.assertRaisesMessage(ValidationError, 'preserved scoring history' if status==ChallengeMonth.Status.COMPLETED else 'read-only'):
                 save_staff_challenge_tbr(
                     enrollment=self.enrollment, actor=self.host_user, books=[],
                     version=staff_tbr_version(self.tbr),

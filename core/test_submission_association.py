@@ -152,8 +152,7 @@ class SubmissionAssociationTests(TransactionTestCase):
             item.refresh_from_db();self.assertEqual(item.approved_pages,350);self.assertIsNone(item.catalog_book_id)
             self.assertEqual(list(AuditEvent.objects.values()),before)
             with self.assertRaises(ValidationError):self.apply(item,actor,changes,plan)
-            with self.assertRaises(ValidationError):self.apply(item,actor,changes,plan,confirm_approved=True)
-            corrected=self.apply(item,actor,changes,plan,confirm_approved=True,confirm_work=True)
+            corrected=self.apply(item,actor,changes,plan,confirm_approved=True)
         self.assertEqual((corrected.pk,corrected.approved_pages,corrected.title),(item.pk,673,'Selected book'))
         self.assertEqual(corrected.verification_method,'hardcover')
         self.assertTrue(AuditEvent.objects.filter(action='submission.corrected',object_id=str(item.pk)).exists())
@@ -252,7 +251,7 @@ class SubmissionAssociationTests(TransactionTestCase):
         with patch('core.views._staff_tbr_search_token',return_value='synthetic'),patch(
                 'core.submission_corrections.fetch_edition_metadata',side_effect=self.metadata):
             response=self.client.post(self.edit_url,data)
-            self.assertEqual(response.status_code,200);self.assertContains(response,'Preview before confirmation')
+            self.assertEqual(response.status_code,200);self.assertContains(response,'Review changes')
             data['preview_token']=response.context['preview']['token'];data['confirm_approved']='on';data['confirm_work']='on'
             self.assertEqual(self.client.post(self.edit_url,data).status_code,302)
         item.refresh_from_db();self.assertEqual(item.approved_pages,673)

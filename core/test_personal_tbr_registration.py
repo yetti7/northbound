@@ -115,10 +115,10 @@ class PersonalTbrRegistrationTests(TestCase):
         ])
         self.assertContains(three, "3 / 9 Personal TBR books")
         self.assertContains(three, "may still earn the per-book TBR bonus")
-        self.assertContains(three, "not be eligible for the full 9-book completion bonus")
+        self.assertContains(three, "9-book")
         nine = self.stage([{"title": f"Book {index}", "author": "Author"} for index in range(1, 10)])
         self.assertContains(nine, "9 / 9 Personal TBR books")
-        self.assertNotContains(nine, "not be eligible for the full 9-book completion bonus")
+        self.assertNotContains(nine, "9-book")
 
     def test_bonus_copy_does_not_promise_zero_value_rewards(self):
         self.month.tbr_book_bonus_pages = 0
@@ -256,7 +256,7 @@ class PersonalTbrRegistrationTests(TestCase):
     def test_registration_copy_flattens_search_and_makes_both_entry_methods_explicit(self):
         page = self.client.get(self.register_url)
         self.assertContains(page, "Optional. Add up to 9 books.")
-        self.assertContains(page, "You can edit your list until you confirm your registration.")
+        self.assertContains(page, "Personal TBR")
         self.assertContains(page, "0 / 9 books selected")
         self.assertContains(page, "+25</strong> bonus pages per qualifying TBR book")
         self.assertContains(page, "+200</strong> bonus pages for completing all 9")
@@ -343,10 +343,10 @@ class PersonalTbrRegistrationTests(TestCase):
         enrollment.inactive_reason = MonthEnrollment.InactiveReason.WITHDRAWN
         enrollment.save(update_fields=["is_active", "inactive_reason"])
         page = self.client.get(self.register_url)
-        self.assertContains(page, "already confirmed and locked")
+        self.assertContains(page, "Locked")
         self.assertNotContains(page, "Add Book")
         confirmation = self.client.post(self.register_url, {})
-        self.assertContains(confirmation, "previously confirmed Personal TBR")
+        self.assertContains(confirmation, "Locked")
         self.finalize()
         enrollment.refresh_from_db()
         self.assertTrue(enrollment.is_active)

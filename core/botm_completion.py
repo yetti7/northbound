@@ -1,3 +1,4 @@
+from .completion_reconciliation import completion_service
 import hashlib
 from zoneinfo import ZoneInfo
 
@@ -81,6 +82,7 @@ def _deactivate_award(award, now):
 
 
 @transaction.atomic
+@completion_service('botm')
 def synchronize_botm_completion_for_reader(*, month, participant, now=None, earned_only=False, restore_earned=False, late_award=None):
     month = ChallengeMonth.objects.select_for_update().select_related("group").get(pk=month.pk)
     participant = Membership.objects.select_for_update().select_related("user").get(pk=participant.pk)

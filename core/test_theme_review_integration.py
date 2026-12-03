@@ -125,9 +125,10 @@ class ThemeReviewIntegrationTests(TransactionTestCase):
             "month_pk": self.month.pk,
             "pk": self.submission.pk,
         }))
-        self.assertContains(response, "Theme Claims")
+        self.assertContains(response, "Themes")
         self.assertContains(response, self.theme.name)
-        self.assertContains(response, "Approve Book")
+        self.assertContains(response, "Leave unchanged")
+        self.assertContains(response, "Save Audit")
 
     def test_first_approval_and_repeat_use_one_current_snapshot(self):
         statuses = {self.claim.pk: ThemeClaim.Status.APPROVED}
@@ -200,7 +201,7 @@ class ThemeReviewIntegrationTests(TransactionTestCase):
             'status': 'rejected', 'approved_pages': 200, 'verification_url': '', 'review_notes': '',
             'claims-TOTAL_FORMS':'1','claims-INITIAL_FORMS':'1',
             'claims-0-id':self.claim.pk,'claims-0-status':'approved'})
-        self.assertContains(response, 'signed Edit Book correction preview')
+        self.assertContains(response, 'Book Audit')
         self.submission.refresh_from_db();self.claim.refresh_from_db()
         self.assertEqual(self.submission.status, 'approved')
         self.assertEqual(self.claim.status, 'approved')

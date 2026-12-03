@@ -30,6 +30,9 @@ LABELS = {
     "botm.match_confirmed": "Book of the Month match confirmed",
     "botm.match_rejected": "Book of the Month match rejected",
 }
+for _decision,_label in [('requested','Correction requested'),('approved','Correction approved'),('rejected','Correction request rejected'),('withdrawn','Correction request withdrawn')]:
+    LABELS['submission.correction_'+_decision]=_label
+
 READER_ACTIONS = {
     "submission.theme_approved", "submission.theme_rejected",
     "submission.reader_edited", "submission.qualification_requested", "submission.qualification_withdrawn",
@@ -37,6 +40,7 @@ READER_ACTIONS = {
     "submission.created", "submission.approved", "submission.rejected",
     "submission.pending", "submission.review_changed", "submission.corrected", "submission.restored",
 }
+READER_ACTIONS.update('submission.correction_'+status for status in ('requested','approved','rejected','withdrawn'))
 REVIEW_ACTIONS = {"submission.approved", "submission.rejected", "submission.pending", "submission.review_changed"}
 MATCH_MODELS = {model.__name__: model for model in (PersonalTBRMatch, BotmMatch)}
 CORRECTION_FIELDS = {
