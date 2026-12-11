@@ -187,3 +187,49 @@ class PromptProgressTests(TransactionTestCase):
         self.complete()
         PromptCategory.objects.filter(kind='bingo').update(completion_bonus=900)
         response=self.route();self.assertContains(response,'Configured completion bonus: 900 points.');self.assertContains(response,'Earned: 100 points.')
+
+    def test_book_titles_and_permission_aware_workspaces(self):
+        self.reserve(bingo=self.bingo[0].pk, scavenger=self.scavenger[0].pk)
+        title = 'A very long corrected book title with <escaped> words ' * 5
+        BookSubmission.objects.filter(pk=self.book.pk).update(title=title)
+        reader_url = reverse('reader-submission', args=[self.group.slug, self.month.pk, self.book.pk])
+        staff_url = reverse('submission-review', args=[self.group.slug, self.month.pk, self.book.pk])
+        for completed in (False, True):
+            if completed: self.qualify(bingo='qualified', scavenger='qualified')
+            for role, staff, expected in [('reader', False, reader_url), ('host', True, staff_url), ('owner', True, '')]:
+                self.client.force_login(self.users[role])
+                response = self.route(staff=staff, **({'reader': self.reader.pk} if staff else {}))
+                books = [p for row in response.context['rows'] for p in row['prompts'] if p['submission']]
+                self.assertEqual(len(books), 2)
+                self.assertTrue(all(p['book_url'] == expected for p in books))
+                self.assertContains(response, '&lt;escaped&gt;')
+                self.assertNotContains(response, 'Review submission')
+                if expected: self.assertEqual(self.client.get(expected).status_code, 200)
+
+    def test_zero_prompt_points_hidden_but_nonzero_differences_and_board_bonus_preserved(self):
+        self.reserve(bingo=self.bingo[0].pk); self.qualify(bingo='qualified')
+        claim = self.book.prompt_claims.get(category__kind='bingo')
+        for configured, earned in [(0, 0), (0, 25), (90, 0), (90, 25)]:
+            self.bingo[0].points = configured; self.bingo[0].save()
+            PromptClaim.objects.filter(pk=claim.pk).update(earning_evidence={**claim.earning_evidence, 'amount': earned})
+            response = self.route(category='bingo')
+            prompt = response.context['rows'][0]['prompts'][0]
+            self.assertEqual(prompt['show_points'], bool(configured or earned))
+            self.assertContains(response, 'Configured completion bonus:')
+            if configured or earned:
+                self.assertContains(response, f'{configured} configured points')
+                self.assertContains(response, f'{earned} points earned')
+            else:
+                self.assertNotContains(response, '0 configured points')
+                self.assertNotContains(response, '0 points earned')
+
+    def test_completed_staff_workspace_requires_existing_correction_authority(self):
+        self.reserve(bingo=self.bingo[0].pk); self.qualify(bingo='qualified')
+        ChallengeMonth.objects.filter(pk=self.month.pk).update(status='completed')
+        self.client.force_login(self.actor)
+        response = self.route(staff=True, reader=self.reader.pk)
+        prompt = next(p for row in response.context['rows'] for p in row['prompts'] if p['submission'])
+        self.assertEqual(self.client.get(prompt['book_url']).status_code, 200)
+        self.client.force_login(self.users['owner'])
+        response = self.route(staff=True, reader=self.reader.pk)
+        self.assertFalse(any(p['book_url'] for row in response.context['rows'] for p in row['prompts']))

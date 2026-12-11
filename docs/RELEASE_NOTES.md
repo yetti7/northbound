@@ -1,6 +1,19 @@
 # Release notes
 
-## Northbound v1.1.5 — prepared, unpublished
+## Northbound v1.1.6
+
+Released December 11, 2026. Fixed cross-Challenge Floater exclusions from Game
+rewards, added associated book titles and authorized links to prompt progress,
+removed redundant zero-point prompt information, and clarified Required/Optional
+Discord photo evidence guidance and attachment-link errors.
+
+No database migrations are required when upgrading from v1.1.5. Existing Challenge
+settings, submissions, rewards and earned points remain unchanged.
+
+See the [v1.1.6 release notes](V1_1_6_RELEASE_NOTES.md). Production deployment is a
+separate authorized operation.
+
+## Northbound v1.1.5
 
 Unified book review/editing, Reader correction requests, individual TBR management,
 historical completion-award reconciliation, configurable qualification/evidence rules,
@@ -9,7 +22,7 @@ Team Reader Rumble Discord reports. Upgrading from v1.1.4 requires migrations
 0091–0098 and a matching database/media/configuration rollback snapshot.
 
 See [release notes](V1_1_5_RELEASE_NOTES.md) and [upgrade/rollback](V1_1_5_UPGRADE.md).
-Local preparation is complete; publication and deployment require separate approval.
+Published December 3, 2026. Publication and production deployment are separate operations.
 
 ## Northbound v1.1.4
 

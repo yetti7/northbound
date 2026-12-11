@@ -402,3 +402,55 @@ class GameRewardServiceTests(TestCase):
         with self.assertRaises(ValidationError):
             self.apply(amount=0)
         self.assertEqual(AuditEvent.objects.filter(action="game.reward_applied").count(), before)
+
+    def test_historical_floaters_remain_eligible_with_current_staff_roles(self):
+        from .forms import GameRewardApplyForm
+        from .game_rewards import eligible_game_readers, preview_game_reward
+        prior = ChallengeMonth.objects.create(group=self.group, name='Prior Floater Challenge',
+            starts_on=date(2026, 7, 1), ends_on=date(2026, 7, 31), status='completed')
+        for role in ('host', 'team_leader'):
+            for ended in (False, True):
+                with self.subTest(role=role, historical_ended=ended):
+                    member = self.make_member(f'{role}-{ended}')
+                    ChallengeStaffAssignment.objects.create(month=prior, membership=member, role='floater',
+                        ended_at=timezone.now() if ended else None)
+                    self.enroll(member); self.assign(member)
+                    ChallengeStaffAssignment.objects.create(month=self.month, membership=member, role=role,
+                        team=self.team if role == 'team_leader' else None)
+                    form = GameRewardApplyForm(game=self.game)
+                    self.assertTrue(form.fields['target_participant'].queryset.filter(pk=member.pk).exists())
+                    self.assertEqual(set(form.fields['target_participant'].queryset.values_list('pk', flat=True)),
+                        set(eligible_game_readers(self.month).values_list('pk', flat=True)))
+                    for mode in ('reader', 'team', 'challenge'):
+                        recipients, _ = preview_game_reward(game=self.game, actor=self.host.user, target_type=mode,
+                            target_participant=member if mode == 'reader' else None,
+                            target_team=self.team if mode == 'team' else None)
+                        self.assertIn(member.pk, [row.pk for row in recipients])
+
+    def test_only_active_selected_challenge_floaters_are_excluded(self):
+        from .forms import GameRewardApplyForm
+        from .game_rewards import eligible_game_readers
+        assignment = ChallengeStaffAssignment.objects.create(month=self.month, membership=self.reader,
+            role='floater', ended_at=timezone.now())
+        self.assign(self.reader)
+        ChallengeStaffAssignment.objects.create(month=self.month, membership=self.reader, role='host')
+        self.assertTrue(eligible_game_readers(self.month).filter(pk=self.reader.pk).exists())
+        # Defensively reject an inconsistent enrolled/current-Floater record too.
+        ChallengeStaffAssignment.objects.filter(pk=assignment.pk).update(ended_at=None)
+        self.assertFalse(eligible_game_readers(self.month).filter(pk=self.reader.pk).exists())
+        self.assertFalse(GameRewardApplyForm(game=self.game).fields['target_participant'].queryset.filter(pk=self.reader.pk).exists())
+
+    def test_dropdown_matches_scoring_team_restriction_and_public_name_order(self):
+        from .forms import GameRewardApplyForm
+        from .models import UserProfile
+        from .game_rewards import eligible_game_readers
+        other = self.make_member('alphabetically-first-username'); self.enroll(other)
+        UserProfile.objects.create(user=self.reader.user, discord_username='Amber')
+        UserProfile.objects.create(user=other.user, discord_username='Zebra')
+        field = GameRewardApplyForm(game=self.game).fields['target_participant']
+        self.assertEqual(list(field.queryset.values_list('pk', flat=True)), [self.reader.pk, other.pk])
+        self.assertIn('Amber', field.label_from_instance(self.reader))
+        MonthEnrollment.objects.filter(month=self.month, participant=other).update(awaiting_scoring_team=True)
+        initial = GameRewardApplyForm(game=self.game).fields['target_participant'].queryset
+        self.assertEqual(set(initial.values_list('pk', flat=True)), set(eligible_game_readers(self.month).values_list('pk', flat=True)))
+        self.assertFalse(initial.filter(pk=other.pk).exists())
