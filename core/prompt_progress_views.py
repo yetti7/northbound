@@ -2,11 +2,12 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import Http404
+from django.urls import reverse
 from django.shortcuts import get_object_or_404,render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 from .models import ChallengeMonth,TeamAssignment
-from .permissions import scope_reviewable_submissions
+from .permissions import scope_reviewable_submissions, staff_correction_window
 from .prompt_progress import categories,enrollments_and_scope,reporting_scope,progress_rows
 
 
@@ -53,6 +54,11 @@ def prompt_progress(request,group_slug,month_pk,staff=False):
     from .models import BookSubmission
     book_ids={p['submission'].pk for row in rows for p in row['prompts'] if p['submission']}
     reviewable=set(scope_reviewable_submissions(request.user,month,BookSubmission.objects.filter(pk__in=book_ids)).values_list('pk',flat=True)) if staff and month.status in {'active','finalizing'} else set()
+    workspace_ids = set(reviewable)
+    if staff and month.status in {'completed', 'archived'} and staff_correction_window(request.user, month):
+        workspace_ids = set(scope_reviewable_submissions(
+            request.user, month, BookSubmission.objects.filter(pk__in=book_ids, status='approved'),
+        ).values_list('pk', flat=True))
     from .photo_review import pending_review_photos
     photo_ids={p['photo'].pk for row in rows for p in row['prompts'] if p['photo']}
     reviewable_photos=set(pending_review_photos(request.user,month).filter(pk__in=photo_ids).values_list('pk',flat=True)) if staff and photo_ids else set()
@@ -60,6 +66,16 @@ def prompt_progress(request,group_slug,month_pk,staff=False):
         for prompt in row['prompts']:
             prompt['can_review_photo']=bool(prompt['photo'] and prompt['photo'].pk in reviewable_photos)
             prompt['can_review']=bool(prompt['submission'] and prompt['submission'].pk in reviewable)
+            book = prompt['submission']
+            workspace = None
+            if book and staff and book.pk in workspace_ids:
+                workspace = 'submission-review'
+            elif (book and request.user.is_active and row['reader'].is_active
+                  and row['reader'].user_id == request.user.pk):
+                workspace = 'reader-submission'
+            prompt['book_url'] = reverse(workspace, args=[month.group.slug, month.pk, book.pk]) if workspace else ''
+            prompt['show_points'] = bool(prompt['points'] or prompt['earned_points'])
+
     # Set only after this view has authorized the report and every supplied filter.
     if staff:request._navigation_validated_prompt_report = True
     params=request.GET.copy();params.pop('page',None)

@@ -9,8 +9,11 @@ DISCORD_MESSAGE_HOSTS = frozenset({'discord.com', 'www.discord.com', 'canary.dis
 def validate_discord_message_url(value):
     if not value:
         return
+    attachment = False
     try:
         url = urlsplit(value)
+        attachment = (url.hostname in DISCORD_MESSAGE_HOSTS | {'cdn.discordapp.com', 'media.discordapp.net'}
+                      and url.path.startswith('/attachments/'))
         valid = (value == value.strip() and not any(c.isspace() for c in value)
                  and url.scheme == 'https' and url.hostname in DISCORD_MESSAGE_HOSTS
                  and not url.username and not url.password and url.port is None
@@ -19,7 +22,11 @@ def validate_discord_message_url(value):
     except (ValueError, TypeError):
         valid = False
     if not valid:
-        raise ValidationError({'discord_message_url': 'Use an HTTPS Discord message link, or leave this field blank.'})
+        message = (
+            'This links to the image attachment rather than the Discord message. '
+            'Copy the message link containing your photo instead.'
+        ) if attachment else 'Enter an HTTPS Discord message link.'
+        raise ValidationError({'discord_message_url': message})
 
 
 def validate_photo_evidence(month, value):

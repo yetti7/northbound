@@ -49,26 +49,26 @@ def _validate_apply_state(game):
         raise ValidationError(reason)
 
 
+def eligible_game_readers(month, *, lock=False):
+    """Current scoring participants, excluding only this Challenge's active Floaters."""
+    enrollments = MonthEnrollment.objects.filter(
+        month=month, is_active=True, awaiting_scoring_team=False,
+        participant__is_active=True, participant__user__is_superuser=False,
+    )
+    if lock:
+        enrollments = enrollments.select_for_update()
+    participant_ids = list(enrollments.values_list("participant_id", flat=True))
+    floaters = ChallengeStaffAssignment.objects.filter(
+        month=month, role=ChallengeStaffAssignment.Role.FLOATER, ended_at__isnull=True,
+    ).values("membership_id")
+    participants = Membership.objects.filter(
+        pk__in=participant_ids, group=month.group, is_active=True, user__is_superuser=False,
+    ).exclude(pk__in=floaters)
+    return participants.select_for_update() if lock else participants
+
+
 def _eligible_readers(month):
-    enrollment_participant_ids = list(
-        MonthEnrollment.objects.select_for_update().filter(
-            month=month,
-            is_active=True,
-            awaiting_scoring_team=False,
-            participant__is_active=True,
-            participant__user__is_superuser=False,
-        ).values_list("participant_id", flat=True)
-    )
-    return Membership.objects.select_for_update().filter(
-        pk__in=enrollment_participant_ids,
-        group=month.group,
-        is_active=True,
-        user__is_superuser=False,
-    ).exclude(
-        challenge_staff_assignments__month=month,
-        challenge_staff_assignments__role=ChallengeStaffAssignment.Role.FLOATER,
-        challenge_staff_assignments__ended_at__isnull=True,
-    )
+    return eligible_game_readers(month, lock=True)
 
 
 def _validate_target_scope(actor, month, target_type, target_participant, target_team):

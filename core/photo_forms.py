@@ -1,7 +1,25 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils.html import format_html
 from .photo_submissions import available_photo_prompts
 from .photo_validation import validate_discord_message_url
+
+
+PHOTO_LINK_INSTRUCTIONS = (
+    'Right-click or press and hold the Discord message containing your photo, '
+    'select Copy Message Link, and paste it here.'
+)
+
+
+def configure_photo_evidence_field(field, month):
+    required = month.scavenger_photo_evidence_required
+    field.required = required
+    field.label = 'Discord message link' + ('' if required else ' (optional)')
+    guidance = ('This Challenge requires a Discord message link. Photos stay in Discord.' if required
+                else 'A Discord message link is optional. Photos stay in Discord.')
+    field.help_text = format_html('{}<br>{}', guidance, PHOTO_LINK_INSTRUCTIONS)
+    field.error_messages.update(required='Add a Discord message link for this Challenge.',
+                                invalid='Enter an HTTPS Discord message link.')
 
 
 class PhotoSubmissionForm(forms.Form):
@@ -14,8 +32,7 @@ class PhotoSubmissionForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields['prompt'].queryset = available_photo_prompts(month, member.pk, photo_id=photo.pk if photo else None)
         self.fields['prompt'].label_from_instance = lambda p: f'{p.number}. {p.description}'
-        self.fields['discord_message_url'].required=month.scavenger_photo_evidence_required
-        self.fields['discord_message_url'].label='Discord message link' + ('' if month.scavenger_photo_evidence_required else ' (optional)')
+        configure_photo_evidence_field(self.fields['discord_message_url'], month)
         if photo:
             self.fields['version'] = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
@@ -60,8 +77,7 @@ class PhotoStaffCorrectionForm(forms.Form):
     def __init__(self,*args,photo,**kwargs):
         super().__init__(*args,**kwargs)
         from .models import ChallengePrompt
-        self.fields['discord_message_url'].required=photo.month.scavenger_photo_evidence_required
-        self.fields['discord_message_url'].label='Discord message link' + ('' if photo.month.scavenger_photo_evidence_required else ' (optional)')
+        configure_photo_evidence_field(self.fields['discord_message_url'], photo.month)
         self.fields['prompt'].queryset=ChallengePrompt.objects.filter(category=photo.prompt_claim.category,submission_type='photo').order_by('number')
         self.fields['prompt'].label_from_instance=lambda p:f'{p.number}. {p.description}'
 

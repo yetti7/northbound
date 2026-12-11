@@ -7,8 +7,10 @@ shared Challenges, review workflows and durable reading records.
 **Northbound reading history is Challenge-generated.** Northbound is not a general personal
 reading tracker and does not import personal reading history.
 
-**v1.1.5 release preparation:** [release notes](docs/V1_1_5_RELEASE_NOTES.md) ·
-[upgrade and rollback](docs/V1_1_5_UPGRADE.md). Publication and deployment are separate.
+**Northbound v1.1.6:** [release notes](docs/V1_1_6_RELEASE_NOTES.md).
+No database migrations are required when upgrading from v1.1.5. Publication and
+production deployment are separate; earlier upgrades retain their
+[existing requirements](docs/V1_1_5_UPGRADE.md).
 
 **Trust the user. Empower the staff. Protect the data. Keep it simple.**
 

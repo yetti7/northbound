@@ -1361,12 +1361,8 @@ class GameRewardApplyForm(forms.Form):
         participants = game.month.group.memberships.filter(is_active=True, user__is_superuser=False)
         teams = game.month.teams.all()
         if not final_apply:
-            enrolled_ids = game.month.enrollments.filter(is_active=True).values_list("participant_id", flat=True)
-            participants = participants.filter(pk__in=enrolled_ids).exclude(
-                challenge_staff_assignments__month=game.month,
-                challenge_staff_assignments__role=ChallengeStaffAssignment.Role.FLOATER,
-                challenge_staff_assignments__ended_at__isnull=True,
-            )
+            from .game_rewards import eligible_game_readers
+            participants = eligible_game_readers(game.month)
             teams = teams.filter(is_archived=False)
         if host_teams is not None:
             self.fields["target_type"].choices = [
@@ -1377,7 +1373,7 @@ class GameRewardApplyForm(forms.Form):
                 team_id__in=host_teams, ended_at__isnull=True,
             ).values("participant_id"))
             teams = teams.filter(pk__in=host_teams)
-        self.fields["target_participant"].queryset = participants.order_by(public_name_order('user'), "pk")
+        self.fields["target_participant"].queryset = participants.select_related("user__northbound_profile", "group").order_by(public_name_order('user'), "pk")
         self.fields["target_team"].queryset = teams.order_by("name", "pk")
 
     def clean_amount(self):

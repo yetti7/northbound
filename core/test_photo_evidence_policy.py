@@ -234,3 +234,49 @@ class PhotoEvidencePolicyTests(TransactionTestCase):
             self.assertNotIn('photo_reader_attested',constraints);self.assertIn('photo_approval_verified',constraints)
         finally:
             executor=MigrationExecutor(connection);executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_contextual_guidance_and_errors_across_reader_edit_and_staff_forms(self):
+        from .photo_forms import PhotoSubmissionForm, PhotoStaffCorrectionForm, PHOTO_LINK_INSTRUCTIONS
+        photo = self.create()
+        for required in (True, False):
+            self.mode(required); photo.month = self.month
+            forms = [PhotoSubmissionForm(month=self.month, member=self.reader),
+                     PhotoSubmissionForm(month=self.month, member=self.reader, photo=photo),
+                     PhotoStaffCorrectionForm(photo=photo)]
+            help_text = ('This Challenge requires a Discord message link. Photos stay in Discord.' if required
+                         else 'A Discord message link is optional. Photos stay in Discord.')
+            for form in forms:
+                with self.subTest(required=required, form=type(form).__name__):
+                    field = form.fields['discord_message_url']
+                    self.assertEqual(field.required, required)
+                    self.assertIn(help_text, str(field.help_text))
+                    self.assertIn(PHOTO_LINK_INSTRUCTIONS, str(field.help_text))
+                    self.assertEqual(field.error_messages['required'], 'Add a Discord message link for this Challenge.')
+                    self.assertEqual(field.error_messages['invalid'], 'Enter an HTTPS Discord message link.')
+                    payload = {'prompt': self.photo_prompt.pk, 'version': '1', 'discord_message_url': ''}
+                    form.data = payload; form.is_bound = True
+                    self.assertEqual('discord_message_url' in form.errors, required)
+                    if required:
+                        self.assertEqual(form.errors['discord_message_url'], ['Add a Discord message link for this Challenge.'])
+                    for url, message in [
+                        ('not a url', 'Enter an HTTPS Discord message link.'),
+                        ('https://example.com/channels/1/2/3', 'Enter an HTTPS Discord message link.'),
+                        ('https://cdn.discordapp.com/attachments/1/2/photo.png?ex=123',
+                         'This links to the image attachment rather than the Discord message. Copy the message link containing your photo instead.'),
+                    ]:
+                        form._errors = None; form.data = {**payload, 'discord_message_url': url}
+                        self.assertEqual(form.errors['discord_message_url'], [message])
+
+    def test_photo_link_instructions_render_beneath_input_in_all_workflows(self):
+        self.prompt(number=3, kind='scavenger', submission_type='photo')
+        photo = self.create()
+        for required in (True, False):
+            self.mode(required)
+            for route, actor in [('photo-create', self.reader.user), ('photo-edit', self.reader.user),
+                                 ('photo-correct', self.actor)]:
+                self.client.force_login(actor)
+                response = self.client.get(self.url(route, None if route == 'photo-create' else photo))
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                self.assertLess(html.index('name="discord_message_url"'), html.index('Right-click or press and hold'))
+                self.assertIn('aria-describedby="id_discord_message_url_helptext"', html)
