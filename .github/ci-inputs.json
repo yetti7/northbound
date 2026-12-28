@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "python": "3.13.18",
+  "node": "22.23.5",
+  "python_image": "python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f",
+  "postgres_image": "postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
+  "shards": 4,
+  "rollback_actors": [
+    "yetti7"
+  ],
+  "sqlite_skips": [
+    "core.test_participating_host_scope.HostScopeConcurrencyTests.test_removal_waiting_for_roster_change_rechecks_scope",
+    "core.test_participation_eligibility.ParticipationEligibilityLockTests.test_submission_waits_for_in_flight_withdrawal_and_rechecks_enrollment"
+  ],
+  "actionlint": {
+    "version": "1.7.11",
+    "linux_amd64": "900919a84f2229bac68ca9cd4103ea297abc35e9689ebb842c6e34a3d1b01b0a",
+    "darwin_arm64": "a21ba7366d8329e7223faee0ed69eb13da27fe8acabb356bb7eb0b7f1e1cb6d8"
+  },
+  "buildx": "v0.39.1",
+  "buildkit_image": "moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c",
+  "buildx_sha256_linux_amd64": "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4",
+  "github_cli": {
+    "version": "2.98.0",
+    "linux_amd64": "3b8ac6b30336802fc1a858d7c084e11cdf24ac1a761ca90b68022d7d729208de"
+  }
+}

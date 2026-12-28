@@ -144,11 +144,7 @@ def main():
         digest = Registry(repository).version_digest(selected['version'], revision) if selected['version'] else ''
         output(exists=bool(digest), digest=digest)
     elif sys.argv[1] == 'promote':
-        if not selected['stable']:
-            raise RuntimeError('This event does not authorize stable-channel publication.')
-        promoted = promote(event_name, event, ref, repository, revision,
-                           os.environ['IMAGE_DIGEST'], Registry(repository))
-        print('Stable release channels verified.' if promoted else 'Superseded release: floating channels unchanged.')
+        raise RuntimeError('Legacy promotion CLI is disabled. Use ci_pipeline.py with verified candidate provenance.')
     else:
         raise ValueError('Unknown release-channel command.')
 

@@ -1,12 +1,12 @@
 # Renderer dependencies are pinned by source hashes in manifest.json.
-FROM python:3.13-slim AS reader-rumble-build
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS reader-rumble-build
 ARG TARGETARCH
 COPY deploy/reader_rumble /build/reader_rumble
 RUN python /build/reader_rumble/build_runtime.py --arch "$TARGETARCH" /opt/northbound/reader-rumble
 
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
-ARG NORTHBOUND_VERSION=v1.1.7
+ARG NORTHBOUND_VERSION=development
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     NORTHBOUND_VERSION=${NORTHBOUND_VERSION}
@@ -18,8 +18,8 @@ RUN groupadd --system --gid 10001 northbound \
 
 COPY --from=reader-rumble-build /opt/northbound/reader-rumble /opt/northbound/reader-rumble
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements.lock ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 COPY . .
 

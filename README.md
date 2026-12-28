@@ -148,3 +148,5 @@ historical references, not current workflow instructions. Wiki-ready pages are
 prepared in [docs/wiki](docs/wiki/README.md); GitHub Wiki is currently disabled.
 
 Published patch details and prepared release entries: [release notes](docs/RELEASE_NOTES.md).
+
+Maintainer CI/CD, release, hotfix and rollback procedures: [release pipeline](docs/RELEASE_PIPELINE.md).
