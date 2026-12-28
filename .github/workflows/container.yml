@@ -180,7 +180,7 @@ jobs:
     env:
       CI_SQLITE_FILE: /tmp/northbound-contention-test.sqlite3
       CI_INVENTORY_DIGEST: ${{ needs.preflight.outputs.inventory }}
-      CI_SHARD_REPORT: /tmp/northbound-sqlite-file-report.json
+      CI_SHARD_REPORT: ${{ runner.temp }}/sqlite-file.json
       CI_VALIDATION_KEY: ${{ needs.preflight.outputs.key }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -200,7 +200,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: sqlite-file-report-${{ github.run_id }}-${{ github.run_attempt }}
-          path: /tmp/northbound-sqlite-file-report.json
+          path: ${{ runner.temp }}/sqlite-file.json
           retention-days: 90
 
   validation:
