@@ -180,7 +180,6 @@ jobs:
     env:
       CI_SQLITE_FILE: /tmp/northbound-contention-test.sqlite3
       CI_INVENTORY_DIGEST: ${{ needs.preflight.outputs.inventory }}
-      CI_SHARD_REPORT: ${{ runner.temp }}/sqlite-file.json
       CI_VALIDATION_KEY: ${{ needs.preflight.outputs.key }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -194,6 +193,8 @@ jobs:
           cache-dependency-path: requirements.lock
       - run: pip install --require-hashes -r requirements.lock
       - name: Intentional production-equivalent SQLite repetition
+        env:
+          CI_SHARD_REPORT: ${{ runner.temp }}/sqlite-file.json
         run: |
           python .github/scripts/ci_environment.py
           python manage.py test core.test_checkpoint_contention core.test_checkpoint_acknowledgements --testrunner ci_inventory.FileRunner --noinput --verbosity 1
