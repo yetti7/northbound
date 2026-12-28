@@ -1,0 +1,15 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Please try again · Northbound</title>
+<link rel="stylesheet" href="{% static 'css/theme.css' %}">
+</head>
+<body><main class="page-shell"><article class="card" role="alert">
+<h1>Checkpoint acknowledgement temporarily unavailable</h1>
+<p>The database is busy. This request did not acknowledge any checkpoints.</p>
+<p>Please return to Needs Attention and try again shortly. Changes made by other moderators will still be reflected there.</p>
+<a class="button" href="{{ return_url }}">Return to Needs Attention</a>
+</article></main></body>
+</html>
