@@ -274,6 +274,8 @@ NAVIGATION_EXCEPTIONS = {
  'month-participant-teams-save': 'POST JSON action; no page return control.',
  'month-participant-export': 'Workbook download; no page return control.',
  'rejection-acknowledge': 'POST-only recipient action; no application return control.',
+ 'checkpoint-acknowledge': 'POST-only moderator action; no application return control.',
+ 'checkpoints-acknowledge-all': 'Bulk confirmation supplies its own Needs Attention Cancel and return links.',
  'reader-submission': 'Reader-owned page supplies its own scoped return link.',
  'reader-submission-edit': 'Reader pending editor preserves its dedicated Cancel destination.',
  'personal-tbr-cover': 'Reader artwork form supplies its own scoped Cancel destination.',
