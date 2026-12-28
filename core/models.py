@@ -1549,6 +1549,15 @@ class ProgressCheckpointResult(models.Model):
         )
 
 
+class ProgressCheckpointAcknowledgement(models.Model):
+    result = models.OneToOneField(
+        ProgressCheckpointResult, on_delete=models.CASCADE, related_name="acknowledgement",
+    )
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    acknowledged_at = models.DateTimeField(auto_now_add=True)
+
+
+
 class TeamAssignment(models.Model):
     month = models.ForeignKey(ChallengeMonth, on_delete=models.CASCADE, related_name="team_assignments")
     team = models.ForeignKey(Team, on_delete=models.CASCADE, related_name="assignments")
@@ -2801,6 +2810,7 @@ class GameRewardRecipient(models.Model):
 
 
 AUDIT_ACTION_LABELS = {
+    "checkpoint.acknowledge": "Progress Checkpoint Acknowledged",
     'team.discord_configured':'Team Discord settings updated',
     'game.reward_restored':'Game award restored',
     'game.reward_corrected':'Game award corrected',

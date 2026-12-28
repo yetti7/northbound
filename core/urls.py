@@ -1,3 +1,4 @@
+from .checkpoint_acknowledgement_views import acknowledge_checkpoint, acknowledge_all_checkpoints
 from . import participant_export_views
 from . import participant_management_views
 from .team_discord_views import settings as team_discord_settings
@@ -20,6 +21,8 @@ from .recap_views import recap_dashboard, recap_wrapped
 from .reader_rejection_views import acknowledge_notice
 
 urlpatterns = [
+    path('attention/challenges/<int:month_id>/checkpoints/<int:pk>/acknowledge/', acknowledge_checkpoint, name='checkpoint-acknowledge'),
+    path('attention/challenges/<int:month_id>/checkpoints/acknowledge-all/', acknowledge_all_checkpoints, name='checkpoints-acknowledge-all'),
     path('groups/<slug:group_slug>/months/<int:month_pk>/teams/<int:team_pk>/discord/',team_discord_settings,name='team-discord-settings'),
     path('attention/rejections/<int:pk>/acknowledge/',acknowledge_notice,name='rejection-acknowledge'),
     path('groups/<slug:group_slug>/months/<int:month_pk>/teams/<int:team_pk>/reader-rumble/', reader_rumble, name='reader-rumble'),

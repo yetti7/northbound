@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Acknowledge checkpoints · Northbound{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Acknowledge All Progress Checkpoints</h1><p>{{ month.name }} · {{ month.group.name }}</p></div>
+<article class="card">
+{% if results %}
+<p>Acknowledge these {{ results|length }} outstanding checkpoint notification{{ results|length|pluralize }} for all authorized moderators?</p>
+<p>This clears notifications only. Reading progress, checkpoint achievement, points and reward eligibility stay the same. Pending reviews and rejected submissions are unaffected.</p>
+<form method="post">{% csrf_token %}
+<ul>{% for result in results %}<li>{{ result.participant.user.public_name }} · Below {{ result.threshold_percentage }}% · {{ result.checkpoint.scheduled_at|date:"M j, Y" }}<input type="hidden" name="result_ids" value="{{ result.pk }}"></li>{% endfor %}</ul>
+<button class="button" name="confirm" value="yes">Confirm Acknowledge All</button>
+<a class="button secondary" href="{% url 'needs-attention' %}">Cancel</a>
+</form>
+{% else %}<p>No outstanding checkpoints in your scope.</p><a class="button" href="{% url 'needs-attention' %}">Back to Needs Attention</a>{% endif %}
+</article>
+{% endblock %}
