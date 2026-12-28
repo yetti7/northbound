@@ -1,5 +1,22 @@
 # Release notes
 
+## Northbound v1.1.7 — Prepared, unpublished
+
+Authorized moderators can acknowledge individual missed progress checkpoints or
+all outstanding checkpoints within their existing challenge review scope.
+Acknowledgements are shared, persist across sessions, and remove those results
+from Needs Attention counts. Separate review and checkpoint counts improve clarity;
+future missed checkpoints continue to notify normally. Reading progress, Approved
+Pages, points, goals and reward eligibility are unchanged. Discord notification
+behavior is unchanged.
+
+Upgrading from v1.1.6 requires migration `0099_checkpoint_acknowledgement`.
+See the [prepared release notes](V1_1_7_RELEASE_NOTES.md),
+[upgrade notes](V1_1_7_UPGRADE.md), and
+[release preparation record](V1_1_7_RELEASE_PREPARATION.md).
+Dev manual acceptance is complete. Release publication and Production deployment
+remain separate operations requiring explicit authorization.
+
 ## Northbound v1.1.6
 
 Released December 11, 2026. Fixed cross-Challenge Floater exclusions from Game

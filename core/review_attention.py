@@ -1,7 +1,7 @@
 from .identity import public_name_order
 from .immersive import review_queue_requests
-from .models import BookSubmission, ChallengeMonth, ChallengeStaffAssignment, ProgressCheckpointResult, ThemeClaim
-from .permissions import challenge_review_scope, is_challenge_host, scope_reviewable_submissions, restricted_host_team_ids, staff_correction_window
+from .models import BookSubmission, ChallengeMonth, ChallengeStaffAssignment, ThemeClaim
+from .permissions import challenge_review_scope, scope_reviewable_submissions, staff_correction_window
 
 
 ACTIONABLE_MONTH_STATUSES = (ChallengeMonth.Status.ACTIVE, ChallengeMonth.Status.FINALIZING)
@@ -89,22 +89,12 @@ def needs_attention_summary(user):
         review_count = challenge_attention_count(user, month)
         month_host_notices = [assignment for assignment in host_notices if assignment.month_id == month.pk]
         checkpoint_results = []
-        if month.pk in legacy_month_ids and (user.is_superuser or is_challenge_host(user, month)):
-            checkpoints = ProgressCheckpointResult.objects.filter(
-                checkpoint__month=month,
-                outcome=ProgressCheckpointResult.Outcome.BELOW,
-            )
-            teams = restricted_host_team_ids(user, month)
-            if teams is not None:
-                checkpoints = checkpoints.filter(
-                    participant__team_assignments__month=month,
-                    participant__team_assignments__ended_at__isnull=True,
-                    participant__team_assignments__team_id__in=teams,
-                    participant__month_enrollments__month=month,
-                    participant__month_enrollments__is_active=True,
-                )
-            checkpoint_results = list(checkpoints.select_related("checkpoint", "participant").order_by(
-                "checkpoint__scheduled_at", public_name_order('participant__user')
+        if month.pk in legacy_month_ids:
+            from .checkpoint_acknowledgements import visible_checkpoint_results
+            checkpoint_results = list(visible_checkpoint_results(user, month).filter(
+                acknowledgement__isnull=True,
+            ).select_related("checkpoint", "participant__user").order_by(
+                "checkpoint__scheduled_at", public_name_order('participant__user'),
             ))
         if not review_count and not checkpoint_results and not month_host_notices:
             continue
@@ -118,6 +108,7 @@ def needs_attention_summary(user):
             "count": review_count + len(checkpoint_results) + len(month_host_notices),
             "review_count": review_count,
             "checkpoint_results": checkpoint_results,
+            "checkpoint_count": len(checkpoint_results),
             "host_notices": month_host_notices,
             "scope_label": scope_label,
         })
