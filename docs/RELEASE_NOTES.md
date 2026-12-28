@@ -1,5 +1,25 @@
 # Release notes
 
+## Northbound v1.1.8 — Prepared, unpublished
+
+Bounded SQLite contention handling makes individual and bulk progress checkpoint
+acknowledgements retryable without duplicate acknowledgements or audit records.
+Persistent contention returns a controlled response; successful results are reported
+only after commit. Existing permissions, reading progress, scoring, rewards and
+notification behavior are preserved.
+
+The redesigned CI/CD pipeline validates the complete regression inventory across
+four isolated shards, retains PostgreSQL and file-backed SQLite checks, and uses
+input-bound validation receipts, signed provenance and immutable image promotion
+to eliminate redundant release builds and validation stages.
+
+No new migrations are required when upgrading from v1.1.7. GitHub validation, Dev
+verification and manual acceptance of commit
+`1ffe8380f0cab1d7bb0625ff7faf7f1a8aeb268f` are complete. Release metadata requires
+fresh PR validation. See the [prepared release notes](V1_1_8_RELEASE_NOTES.md) and
+[release pipeline procedures](RELEASE_PIPELINE.md). Merge, tag, publication and
+Production deployment require subsequent authorization.
+
 ## Northbound v1.1.7 — Prepared, unpublished
 
 Authorized moderators can acknowledge individual missed progress checkpoints or
