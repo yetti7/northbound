@@ -157,16 +157,37 @@ class RejectionCorrectionTests(TransactionTestCase):
 
 class RejectionNoticeMigrationTests(TransactionTestCase):
     def test_historical_rejections_are_not_backfilled(self):
+        def restore_current_schema():
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+        # Register before downgrading so failures cannot leak a historical schema.
+        self.addCleanup(restore_current_schema)
         executor=MigrationExecutor(connection);executor.migrate([('core','0089_host_review_access')])
-        try:
-            apps=executor.loader.project_state([('core','0089_host_review_access')]).apps
-            user=apps.get_model('auth','User').objects.create(username='legacy-rejection')
-            group=apps.get_model('core','ReadingGroup').objects.create(name='Legacy',slug='legacy-rejection')
-            member=apps.get_model('core','Membership').objects.create(group=group,user=user,display_name='Legacy')
-            month=apps.get_model('core','ChallengeMonth').objects.create(group=group,name='Legacy')
-            book=apps.get_model('core','BookSubmission').objects.create(month=month,participant=member,title='Old rejection',author='A',book_format='ebook',completed_on='2026-11-01',submitted_pages=100,status='rejected')
-            executor=MigrationExecutor(connection);executor.migrate([('core','0090_reader_rejection_notices')])
-            self.assertFalse(ReaderRejectionNotice.objects.exists())
-            current=BookSubmission.objects.get(pk=book.pk)
-            self.assertEqual(current.status,'rejected');self.assertEqual(current.review_notes,'')
-        finally:MigrationExecutor(connection).migrate([('core','0090_reader_rejection_notices')])
+        apps=executor.loader.project_state([('core','0089_host_review_access')]).apps
+        user=apps.get_model('auth','User').objects.create(username='legacy-rejection')
+        group=apps.get_model('core','ReadingGroup').objects.create(name='Legacy',slug='legacy-rejection')
+        member=apps.get_model('core','Membership').objects.create(group=group,user=user,display_name='Legacy')
+        month=apps.get_model('core','ChallengeMonth').objects.create(group=group,name='Legacy')
+        book=apps.get_model('core','BookSubmission').objects.create(month=month,participant=member,title='Old rejection',author='A',book_format='ebook',completed_on='2026-11-01',submitted_pages=100,status='rejected')
+        executor=MigrationExecutor(connection);executor.migrate([('core','0090_reader_rejection_notices')])
+        self.assertFalse(ReaderRejectionNotice.objects.exists())
+        current=BookSubmission.objects.get(pk=book.pk)
+        self.assertEqual(current.status,'rejected');self.assertEqual(current.review_notes,'')
+
+    def test_historical_schema_is_restored_after_assertion_failure(self):
+        from unittest import TestResult
+        from unittest.mock import patch
+
+        historical = type(self)('test_historical_rejections_are_not_backfilled')
+        result = TestResult()
+        with patch.object(historical, 'assertFalse', side_effect=AssertionError('Injected historical-test failure')):
+            historical.run(result)
+        self.assertEqual(len(result.failures), 1)
+        self.assertEqual(result.errors, [])
+        self.assertIn('Injected historical-test failure', result.failures[0][1])
+        executor = MigrationExecutor(connection)
+        self.assertEqual(executor.migration_plan(executor.loader.graph.leaf_nodes()), [])
+        columns = {column.name for column in connection.introspection.get_table_description(
+            connection.cursor(), 'core_challengemonth')}
+        self.assertIn('bingo_tbr_exclusive', columns)
