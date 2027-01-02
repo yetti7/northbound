@@ -90,7 +90,7 @@ def configure_form(form):
         field=forms.ModelChoiceField(queryset=choices,required=False,label='Bingo prompt' if kind=='bingo' else 'Scavenger Hunt prompt',
             help_text='Optional. Selection reserves a prompt for review; it does not award credit or points.',
             widget=forms.Select(attrs={'style':'width:100%;max-width:100%'}))
-        field.label_from_instance=lambda prompt:f'{prompt.number}. {prompt.description}'
+        field.label_from_instance=lambda prompt:prompt.selection_label
         form.fields[name]=field
         if existing:form.initial[name]=existing.prompt_id
         if existing and existing.earning_evidence and submission.pk:
@@ -179,7 +179,7 @@ def _replace(submission,selections,actor,*,allow_qualified=False):
             PromptClaim.objects.create(category=prompt.category,prompt=prompt,submission=submission,participant_id=submission.participant_id,
                 state='rejected' if submission.status=='rejected' else 'released' if submission.is_removed else 'reserved',
                 selection_evidence={'prompt_id':prompt.pk,'number':prompt.number,'description':prompt.description,'points':prompt.points,'revision':prompt.revision,
-                    'completion_bonus':prompt.category.completion_bonus,'required_prompt_set':prompt.category.frozen_prompt_set,
+                    'completion_bonus':prompt.category.completion_bonus,'required_prompt_set':prompt.category.frozen_prompt_set,'is_optional':prompt.is_optional,
                     'selected_at':timezone.now().isoformat(),'selected_by_id':actor.pk})
         changed=True
     if changed:_audit(submission,actor,before)

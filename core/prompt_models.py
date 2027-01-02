@@ -30,9 +30,7 @@ class PromptCategory(models.Model):
 
     def freeze_structure(self):
         if not self.structure_frozen_at:
-            self.frozen_prompt_set = list(self.prompts.filter(is_active=True).order_by('number').values('id','number'))
-            if not self.frozen_prompt_set:
-                raise ValidationError('Configure required prompts before recording activity.')
+            self.frozen_prompt_set = list(self.prompts.filter(is_active=True,is_optional=False).order_by('number').values('id','number'))
             self.structure_frozen_at = timezone.now()
             self.save(update_fields=['frozen_prompt_set','structure_frozen_at'])
 
@@ -66,12 +64,17 @@ class ChallengePrompt(models.Model):
     description = models.TextField()
     points = models.PositiveIntegerField(default=0, validators=[MaxValueValidator(2147483647)])
     is_active = models.BooleanField(default=True)
+    is_optional = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=1, editable=False)
 
     class Meta:
         ordering = ['number','pk']
         constraints = [models.UniqueConstraint(fields=['category','number'], name='unique_number_per_prompt_category'),
             models.CheckConstraint(condition=Q(number__gte=1,number__lte=30), name='prompt_number_one_to_thirty')]
+
+    @property
+    def selection_label(self):
+        return f"{self.number}. {self.description}" + (" · Optional" if self.is_optional else "")
 
     def clean(self):
         if not (self.description or '').strip():
@@ -82,7 +85,14 @@ class ChallengePrompt(models.Model):
             old = type(self).objects.filter(pk=self.pk).first() if self.pk else None
             if old and old.category_id != self.category_id:
                 raise ValidationError('Prompt category cannot be changed.')
-            if self.category.structure_locked and (old is None or (old.number,old.is_active,old.submission_type)!=(self.number,self.is_active,self.submission_type)):
+            from .prompt_recovery import recovery_allows
+            recovering = recovery_allows(self, old)
+            classification_locked = (self.category.month.status not in {'draft','upcoming'} or self.category.structure_locked
+                or bool(old and old.claims.exists()))
+            if old and old.is_optional != self.is_optional and classification_locked and not recovering:
+                raise ValidationError('Optional classification is locked after the Challenge becomes Active or activity is recorded.')
+            new_optional = old is None and self.is_optional and self.category.month.status in {'draft','upcoming','active'}
+            if self.category.structure_locked and not new_optional and not recovering and (old is None or (old.number,old.is_active,old.submission_type)!=(self.number,self.is_active,self.submission_type)):
                 raise ValidationError('The required prompt set is frozen. Only wording and point values may be edited; existing evidence is preserved.')
 
     def save(self, *args, **kwargs):
@@ -90,7 +100,7 @@ class ChallengePrompt(models.Model):
             self.category = PromptCategory.objects.select_for_update().get(pk=self.category_id)
             old = type(self).objects.filter(pk=self.pk).first() if self.pk else None
             self.full_clean()
-            if old and any(getattr(old,f)!=getattr(self,f) for f in ('number','description','points','is_active','submission_type')):
+            if old and any(getattr(old,f)!=getattr(self,f) for f in ('number','description','points','is_active','submission_type','is_optional')):
                 self.revision = old.revision + 1
                 if kwargs.get('update_fields') is not None:
                     kwargs['update_fields'] = set(kwargs['update_fields']) | {'revision'}
@@ -198,7 +208,7 @@ class PromptClaim(models.Model):
                 from .prompt_reservations import assert_bingo_allowed
                 assert_bingo_allowed(self.submission,claim=self)
             if not self.pk and not self.selection_evidence:
-                self.selection_evidence={'prompt_id':self.prompt_id,'number':self.prompt.number,'description':self.prompt.description,'revision':self.prompt.revision,'points':self.prompt.points}
+                self.selection_evidence={'prompt_id':self.prompt_id,'number':self.prompt.number,'description':self.prompt.description,'revision':self.prompt.revision,'points':self.prompt.points,'is_optional':self.prompt.is_optional}
             self.full_clean()
             # Any recorded activity freezes structure permanently, even after later release.
             self.category.freeze_structure()

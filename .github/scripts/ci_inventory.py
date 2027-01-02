@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 from time import monotonic
 
-from ci_common import ROOT, digest, fingerprint, inputs, require, write
+from ci_common import ROOT, digest, fingerprint, inputs, require, write, assert_compatible, runner_provenance
 
 
 def collect():
@@ -86,7 +86,7 @@ def runner_class(file_mode=False):
             # Hash the same complete inventory structure used by preflight.
             current = inventory()
             require(digest(current) == os.environ['CI_INVENTORY_DIGEST'], 'Inventory changed after preflight')
-            require(digest(fingerprint(current)) == os.environ['CI_VALIDATION_KEY'], 'Shard environment differs from preflight')
+            assert_compatible(fingerprint(current))
             if file_mode:
                 selected = set(current['intentional_repetitions']['sqlite-file'])
             else:
@@ -101,7 +101,7 @@ def runner_class(file_mode=False):
             require(set(result.skipped_ids) <= allowed, 'New or unapproved skipped tests')
             report = {'shard': 'sqlite-file' if file_mode else int(os.environ['CI_SHARD']), 'planned': self.planned,
                       'executed': result.executed, 'skipped': result.skipped_ids,
-                      'seconds': result.seconds, 'success': result.wasSuccessful(), 'inventory': os.environ['CI_INVENTORY_DIGEST']}
+                      'seconds': result.seconds, 'success': result.wasSuccessful(), 'runner_provenance':runner_provenance(), 'inventory': os.environ['CI_INVENTORY_DIGEST']}
             write(os.environ['CI_SHARD_REPORT'], report)
             require(Counter(report['planned']) == Counter(report['executed']), 'Shard did not execute its complete assignment')
             return super().suite_result(suite, result, **kwargs)

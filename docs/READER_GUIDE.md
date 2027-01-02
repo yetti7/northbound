@@ -231,6 +231,13 @@ statuses. BOTM/TBR selections are searchable. An Exclusive Challenge prevents a 
 Bingo/TBR combination on the same book; Non-exclusive permits independently eligible
 qualifications. Previously earned evidence is preserved when settings change.
 
+BOTM, Bingo and Scavenger Hunt entries marked **Optional** retain their individually
+configured bonus after the normal approval process. They do not substitute for
+required entries or affect the completion bonus for the required set. Required
+and optional progress display separately. Optional-only activities have no
+completion bonus. Scavenger Hunt supports optional book and photo prompts; optional
+completion classification does not relax the Challenge's photo evidence policy.
+
 **Needs Attention** includes your private rejection notices and next steps; staff see
 only the additional review work they are authorized to handle. Historical Challenges
 are not reopened for Reader edits or participation.

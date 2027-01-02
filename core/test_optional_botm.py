@@ -243,7 +243,7 @@ class OptionalBotmTests(OptionalBotmFixture, TestCase):
         self.assertFalse(form.service_values()['is_optional'])
         new=BotmBookForm(month=self.month)
         self.assertFalse(new.fields['is_optional'].initial)
-        self.assertIn('Exclude from BOTM completion',new.fields['is_optional'].label)
+        self.assertEqual(new.fields['is_optional'].label,'Optional — Exclude from completion bonus requirements')
 
     def test_active_create_route_and_badges_in_reader_and_staff_surfaces(self):
         self.client.force_login(self.host_user)

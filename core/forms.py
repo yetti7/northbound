@@ -1264,7 +1264,7 @@ class BotmBookForm(forms.ModelForm):
             "title_snapshot": "Title", "author_snapshot": "Author",
             "page_count_snapshot": "Page Count", "cover_url_snapshot": "Cover URL",
             "source_url_snapshot": "Source URL", "bonus_pages": "Per-book Bonus Pages",
-            "is_optional": "Optional — Exclude from BOTM completion requirements",
+            "is_optional": "Optional — Exclude from completion bonus requirements",
         }
         help_texts = {
             "bonus_pages": "Use 0 when this book has no bonus.",

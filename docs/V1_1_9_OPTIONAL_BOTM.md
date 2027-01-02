@@ -2,7 +2,7 @@
 
 Release source: v1.1.9. Dev deployment and focused acceptance passed. Production
 deployment remains a separate explicitly authorized operation.
-Baseline: released v1.1.8. Native optional BOTM is the only functional feature.
+Baseline: released v1.1.8. This document records the accepted optional BOTM feature. Expanded optional Bingo/Scavenger functionality is described in the v1.1.9 release notes.
 
 ## Configuration and behavior
 

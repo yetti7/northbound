@@ -8,9 +8,9 @@ shared Challenges, review workflows and durable reading records.
 reading tracker and does not import personal reading history.
 
 **Northbound v1.1.9:** [release notes](docs/V1_1_9_RELEASE_NOTES.md).
-Optional Book of the Month entries award their configured individual bonus without
-changing required completion progress or the required-set completion bonus.
-Upgrading from v1.1.8 requires migration `0100_botm_optional_entries`; read the
+Optional BOTM, Bingo and Scavenger Hunt entries award their configured individual bonus without
+changing required completion progress or the required-set completion bonus. Eligible retired prompts support previewed audited restoration as optional.
+Upgrading from v1.1.8 requires migrations `0100_botm_optional_entries` and `0101_prompt_optional`; read the
 [migration and rollback notes](docs/V1_1_9_OPTIONAL_BOTM.md#migration-and-rollback)
 and back up before upgrading. Production deployment is a separate operation.
 Earlier upgrades retain their [existing requirements](docs/V1_1_5_UPGRADE.md).

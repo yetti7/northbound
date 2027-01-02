@@ -53,7 +53,7 @@ def _state(photo):
             'id','category_id','prompt_id','state','is_current','selection_evidence','earning_evidence','reviewed_by_id','reviewed_at',
             'submission__status','submission__is_removed','photo_submission__status')),
         'category':list(photo.month.prompt_categories.filter(kind='scavenger').order_by('pk').values()),
-        'prompts':list(photo.month.prompt_categories.filter(kind='scavenger').order_by('prompts__pk').values('prompts__id','prompts__revision','prompts__points','prompts__is_active','prompts__submission_type')),
+        'prompts':list(photo.month.prompt_categories.filter(kind='scavenger').order_by('prompts__pk').values('prompts__id','prompts__revision','prompts__points','prompts__is_active','prompts__submission_type','prompts__is_optional')),
         'enrollment':list(MonthEnrollment.objects.filter(month_id=photo.month_id,participant_id=photo.participant_id).values()),
         'period':list(photo.participant.month_enrollments.filter(month=photo.month).order_by('participation_periods__pk').values('participation_periods__id','participation_periods__started_at','participation_periods__ended_at','participation_periods__end_reason')),
         'teams':list(TeamAssignment.objects.filter(month_id=photo.month_id,participant_id=photo.participant_id).order_by('pk').values()),

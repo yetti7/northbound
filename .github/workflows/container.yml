@@ -59,6 +59,7 @@ jobs:
       reuse: ${{ steps.plan.outputs.reuse }}
       key: ${{ steps.plan.outputs.key }}
       inventory: ${{ steps.plan.outputs.inventory }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
       version: ${{ steps.plan.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, observed v1.1.7
@@ -126,6 +127,7 @@ jobs:
           CI_SHARD: ${{ matrix.shard }}
           CI_INVENTORY_DIGEST: ${{ needs.preflight.outputs.inventory }}
           CI_VALIDATION_KEY: ${{ needs.preflight.outputs.key }}
+          CI_EXPECTED_FINGERPRINT: ${{ needs.preflight.outputs.fingerprint }}
           CI_SHARD_REPORT: ${{ runner.temp }}/shard-${{ matrix.shard }}.json
         run: python manage.py test core reading_challenge --testrunner ci_inventory.ShardRunner --noinput --verbosity 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -153,6 +155,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       CI_VALIDATION_KEY: ${{ needs.preflight.outputs.key }}
+      CI_EXPECTED_FINGERPRINT: ${{ needs.preflight.outputs.fingerprint }}
       DATABASE_URL: postgresql://northbound:test-password@127.0.0.1:5432/northbound
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -181,6 +184,7 @@ jobs:
       CI_SQLITE_FILE: /tmp/northbound-contention-test.sqlite3
       CI_INVENTORY_DIGEST: ${{ needs.preflight.outputs.inventory }}
       CI_VALIDATION_KEY: ${{ needs.preflight.outputs.key }}
+      CI_EXPECTED_FINGERPRINT: ${{ needs.preflight.outputs.fingerprint }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
