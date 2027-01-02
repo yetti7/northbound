@@ -26,7 +26,7 @@ def _audit(book,actor,action,detail):
     AuditEvent.objects.create(actor=actor,group=book.month.group,action=action,object_type='ScavengerPhotoSubmission' if isinstance(book,ScavengerPhotoSubmission) else 'BookSubmission',object_id=str(book.pk),summary=json.dumps({'challenge_id':book.month_id,**detail},sort_keys=True,default=str))
 
 
-def _allowed(book,category,actor=None):
+def _allowed(book,category,actor=None,*,preserve_completion=False):
     from .permissions import staff_correction_window
     require_ready()
     if automation_excluded(book.month) or not category.enabled:
@@ -34,11 +34,11 @@ def _allowed(book,category,actor=None):
     if book.participant.user.is_superuser or is_active_floater(book.month,book.participant_id):
         raise ValidationError('This Reader cannot receive prompt qualification.')
     if isinstance(book,ScavengerPhotoSubmission):
-        if category.kind != 'scavenger' or book.status != 'approved' or not book.reviewer_verified or not book.reviewed_by_id or not book.reviewed_at:
+        if category.kind != 'scavenger' or (not preserve_completion and book.status != 'approved') or not book.reviewer_verified or not book.reviewed_by_id or not book.reviewed_at:
             raise ValidationError('Verified Photo approval is required before qualification.')
         if book.month.status not in {'active','finalizing'} and (actor is None or not staff_correction_window(actor,book.month)):
             raise ValidationError('Photo scoring is unavailable in this lifecycle stage.')
-    elif book.is_removed or book.status!='approved':raise ValidationError('Approve the book before confirming prompt qualification.')
+    elif not preserve_completion and (book.is_removed or book.status!='approved'):raise ValidationError('Approve the book before confirming prompt qualification.')
     if category.kind=='bingo':assert_bingo_allowed(book)
 
 
@@ -92,6 +92,7 @@ def _completion(category,participant_id,actor,book,*,earned_only=False,late=Fals
         Q(photo_submission__status='approved',photo_submission__reviewer_verified=True)
     ).order_by('prompt_id'))
     required={row['id'] for row in category.frozen_prompt_set}
+    claims=[claim for claim in claims if claim.prompt_id in required]
     complete=bool(required and required=={claim.prompt_id for claim in claims})
     award=PromptCompletion.objects.select_for_update().filter(category=category,participant_id=participant_id).first()
     row=ModifierProvenance.objects.select_for_update().filter(source_type=TYPES[category.kind][1],source_reference=f'prompt_completion:{award.pk}').first() if award else None
@@ -103,7 +104,9 @@ def _completion(category,participant_id,actor,book,*,earned_only=False,late=Fals
         if award and award.is_active:award.is_active=False;award.save(update_fields=['is_active'])
         if row and row.is_active:row.is_active=False;row.save(update_fields=['is_active'])
         return
-    _allowed(book,category,actor)
+    optional_trigger=PromptClaim.objects.filter(category=category,participant_id=participant_id,prompt__is_optional=True).filter(
+        Q(photo_submission=book) if isinstance(book,ScavengerPhotoSubmission) else Q(submission=book)).exists()
+    _allowed(book,category,actor,preserve_completion=bool(award and award.is_active and optional_trigger))
     first=award is None
     if first:
         if earned_only:raise ValidationError('Historical completion has no frozen award evidence. Explicit recovery is required.')

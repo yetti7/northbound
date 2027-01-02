@@ -1,5 +1,19 @@
 # Release notes
 
+## Northbound v1.1.9 — Optional BOTM, Bingo and Scavenger Hunt
+
+Optional BOTM entries award their configured individual bonus without entering the
+required completion set. Existing entries remain required; optional selections
+cannot replace required selections or revoke an existing unchanged-set completion
+bonus. Required and optional progress are displayed separately.
+
+Bingo and book/photo Scavenger Hunt also support independent optional classification, required-only completion, active optional additions and previewed audited restoration of eligible retired prompts. TBR remains unchanged. CI measures runtime compatibility separately from runner-image provenance.
+
+Includes migrations `0100_botm_optional_entries` and `0101_prompt_optional`. See the
+[release notes](V1_1_9_RELEASE_NOTES.md) and
+[migration/rollback guidance](V1_1_9_OPTIONAL_BOTM.md#migration-and-rollback).
+Expanded Dev acceptance passed, including historical data/media preservation, scoring, recovery and desktop/mobile views. Production deployment remains a separate operation.
+
 ## Northbound v1.1.8 — Prepared, unpublished
 
 Bounded SQLite contention handling makes individual and bulk progress checkpoint

@@ -157,10 +157,10 @@ def _correction_plan(photo,actor,prompt_id,discord_message_url):
     blocked=''
     if not prompt:blocked='The destination must be an active Photo prompt in this Challenge.'
     elif conflict:blocked='Another activity holds the destination prompt reservation.'
-    elif photo.status=='approved' and (claim.prompt_id not in required or prompt_id not in required):
+    elif photo.status=='approved' and ((claim.prompt_id not in required and not claim.prompt.is_optional) or (prompt and prompt_id not in required and not prompt.is_optional)):
         blocked='The association is outside the frozen required set; explicit historical recovery review is required.'
-    before_complete=bool(required and qualified==required)
-    after_complete=bool(required and after==required)
+    before_complete=bool(required and qualified.intersection(required)==required)
+    after_complete=bool(required and after.intersection(required)==required)
     if photo.status=='approved' and bool(award and award.is_active)!=before_complete:
         blocked='Stored completion and current qualifications disagree; no automatic repair is allowed.'
     old_amount=claim.earning_evidence.get('amount',0)
@@ -245,7 +245,7 @@ def _apply_approved_prompt_correction(photo,actor,prompt_id,url,preview):
     photo.discord_message_url=url;photo._photo_correction_actor=actor;photo.save()
     claim.prompt=prompt;claim.earning_evidence=new
     claim.selection_evidence={**old_selection,'prompt_id':prompt.pk,'number':prompt.number,'description':prompt.description,
-        'points':prompt.points,'revision':prompt.revision,'selected_at':now.isoformat(),'selected_by_id':actor.pk}
+        'points':prompt.points,'revision':prompt.revision,'is_optional':prompt.is_optional,'selected_at':now.isoformat(),'selected_by_id':actor.pk}
     claim._photo_credit_actor=actor;claim._photo_credit_action='correct';claim._photo_approved_correction_actor=actor
     claim._first_award=True;claim.save()
     photo._photo_credit_action='correct'

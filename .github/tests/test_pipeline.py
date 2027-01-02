@@ -366,7 +366,7 @@ class RunnerIntegrationTests(unittest.TestCase):
         manifest={'tests':ids,'shards':inventory.assign(ids),'intentional_repetitions':{'sqlite-file':ids}}
         with tempfile.TemporaryDirectory() as directory:
             environment={'CI_SHARD':'0','CI_INVENTORY_DIGEST':common.digest(manifest),
-                         'CI_VALIDATION_KEY':common.digest({'fixture':1}),
+                         'CI_VALIDATION_KEY':common.digest({'fixture':1}),'CI_EXPECTED_FINGERPRINT':json.dumps({'fixture':1}),
                          'CI_SHARD_REPORT':str(Path(directory)/'report.json')}
             with patch.dict(os.environ,environment), patch.object(inventory,'collect',return_value=tests), \
                     patch.object(inventory,'inventory',return_value=manifest), \
@@ -386,7 +386,7 @@ class RunnerIntegrationTests(unittest.TestCase):
         manifest={'tests':ids,'shards':inventory.assign(ids),'intentional_repetitions':{'sqlite-file':ids[:2]}}
         with tempfile.TemporaryDirectory() as directory, \
                 patch.dict(os.environ,{'CI_INVENTORY_DIGEST':common.digest(manifest),
-                    'CI_VALIDATION_KEY':common.digest({'fixture':1}),
+                    'CI_VALIDATION_KEY':common.digest({'fixture':1}),'CI_EXPECTED_FINGERPRINT':json.dumps({'fixture':1}),
                     'CI_SHARD_REPORT':str(Path(directory)/'file.json')}), \
                 patch.object(inventory,'collect',return_value=tests), \
                 patch.object(inventory,'inventory',return_value=manifest), \
@@ -404,15 +404,16 @@ class FingerprintTests(unittest.TestCase):
                 name,version=line.rstrip(' \\').split('==');result[name]=version
         return result
 
-    def test_changed_runner_image_changes_identity_and_dependency_drift_is_rejected(self):
+    def test_runner_image_is_provenance_and_dependency_drift_is_rejected(self):
         versions=self.versions()
         with patch('platform.python_version',return_value=common.inputs()['python']), \
                 patch('platform.machine',return_value='x86_64'), patch('sys.platform','linux'), \
                 patch('importlib.metadata.version',side_effect=lambda name:versions[name]), \
-                patch.object(common,'git',side_effect=lambda *args:'tree' if args[0]=='rev-parse' else ''):
+                patch.object(common,'git',side_effect=lambda *args:'tree' if args[0]=='rev-parse' else ''), \
+                patch.object(common,'measured_runtime',return_value={'native':'same'}):
             with patch.dict(os.environ,{'ImageVersion':'runner-A'}):first=common.fingerprint({'tests':[]})
             with patch.dict(os.environ,{'ImageVersion':'runner-B'}):second=common.fingerprint({'tests':[]})
-            self.assertNotEqual(common.digest(first),common.digest(second))
+            self.assertEqual(common.digest(first),common.digest(second))
             versions['Django']='wrong'
             with patch.dict(os.environ,{'ImageVersion':'runner-A'}), self.assertRaises(RuntimeError):
                 common.fingerprint({'tests':[]})

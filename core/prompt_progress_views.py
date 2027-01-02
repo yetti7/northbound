@@ -8,7 +8,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 from .models import ChallengeMonth,TeamAssignment
 from .permissions import scope_reviewable_submissions, staff_correction_window
-from .prompt_progress import categories,enrollments_and_scope,reporting_scope,progress_rows
+from .prompt_progress import categories,enrollments_and_scope,reporting_scope,progress_rows,required_prompt_ids
 
 
 @login_required
@@ -43,8 +43,8 @@ def prompt_progress(request,group_slug,month_pk,staff=False):
         ids=set()
         from .models import PromptClaim
         for category in configured:
-            required=[p['id'] for p in category.frozen_prompt_set] or [p.pk for p in category.prompts.all() if p.is_active]
-            completed=set(PromptClaim.objects.filter(category=category,participant_id__in=readers.values('participant_id'),prompt_id__in=required,is_current=True,state='qualified').filter(Q(submission__status='approved',submission__is_removed=False)|Q(photo_submission__status='approved')).values('participant_id').annotate(n=Count('prompt_id',distinct=True)).filter(n=len(required)).values_list('participant_id',flat=True))
+            required=required_prompt_ids(category)
+            completed=set(PromptClaim.objects.filter(category=category,participant_id__in=readers.values('participant_id'),prompt_id__in=required,is_current=True,state='qualified').filter(Q(submission__status='approved',submission__is_removed=False)|Q(photo_submission__status='approved',photo_submission__reviewer_verified=True)).values('participant_id').annotate(n=Count('prompt_id',distinct=True)).filter(n=len(required)).values_list('participant_id',flat=True))
             eligible=set(readers.values_list('participant_id',flat=True))
             ids.update(completed if status=='complete' else eligible-completed)
         readers=readers.filter(participant_id__in=ids)

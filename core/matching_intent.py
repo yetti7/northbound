@@ -11,7 +11,7 @@ SALT = 'northbound.challenge-book-intent.v1'
 def entry_evidence(book):
     return {key: getattr(book, key) for key in (
         'id', 'catalog_book_id', 'catalog_edition_id', 'title_snapshot', 'author_snapshot',
-        'normalized_title', 'normalized_author')} | {'kind': book._meta.model_name}
+        'normalized_title', 'normalized_author')} | {'kind': book._meta.model_name} | ({'is_optional': book.is_optional} if isinstance(book, BotmBook) else {})
 
 
 def selection_token(book, actor):

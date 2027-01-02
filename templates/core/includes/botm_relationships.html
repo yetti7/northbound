@@ -1,0 +1,1 @@
+{% for match in submission.botm_matches.all %}<p>BOTM relationship: {{ match.botm_title_snapshot }}{% include "core/includes/botm_optional_badge.html" with book=match.botm_book %} · {{ match.get_status_display }}</p>{% endfor %}

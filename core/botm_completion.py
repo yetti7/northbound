@@ -87,7 +87,7 @@ def synchronize_botm_completion_for_reader(*, month, participant, now=None, earn
     month = ChallengeMonth.objects.select_for_update().select_related("group").get(pk=month.pk)
     participant = Membership.objects.select_for_update().select_related("user").get(pk=participant.pk)
     now = now or timezone.now()
-    active_books = list(BotmBook.objects.select_for_update().filter(month=month, is_retired=False).order_by("pk"))
+    active_books = list(BotmBook.objects.select_for_update().filter(month=month, is_retired=False, is_optional=False).order_by("pk"))
     fingerprint = completion_set_fingerprint(active_books) if active_books else None
     awards = list(
         BotmCompletionAward.objects.select_for_update().filter(month=month, participant=participant).order_by("pk")
@@ -100,13 +100,15 @@ def synchronize_botm_completion_for_reader(*, month, participant, now=None, earn
             status=BotmMatch.Status.CONFIRMED,
             is_qualifying=True,
             botm_book__is_retired=False,
+            botm_book__is_optional=False,
         ).values_list("botm_book_id", flat=True)
     )
     configured_book_ids = {book.pk for book in active_books}
     current_award = next((award for award in awards if award.completion_set_fingerprint == fingerprint), None)
     if (late_award is None and current_award is None and qualifying_book_ids == configured_book_ids
             and BotmMatch.objects.filter(month=month, participant=participant,
-                status="confirmed", is_qualifying=True, decision_evidence__late_approval_completion_held=True).exists()):
+                status="confirmed", is_qualifying=True, botm_book_id__in=configured_book_ids,
+                decision_evidence__late_approval_completion_held=True).exists()):
         return None
     complete = (
         bool(active_books)

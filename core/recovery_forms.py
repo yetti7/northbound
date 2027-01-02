@@ -121,6 +121,7 @@ class BotmMatchRecoveryForm(RecoveryConfirmationForm):
 
     def __init__(self, *args, month, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["target_book"].label_from_instance = lambda book: str(book) + (" — Optional" if book.is_optional else "")
         self.fields["target_book"].queryset = BotmBook.objects.filter(
             month=month, is_retired=False,
         ).order_by("position", "pk")

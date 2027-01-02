@@ -45,6 +45,12 @@ def enrollments(user,month,*,staff=False):
     return enrollments_and_scope(user,month,staff=staff)[0]
 
 
+def required_prompt_ids(category):
+    if category.structure_frozen_at:
+        return {row['id'] for row in category.frozen_prompt_set}
+    return {prompt.pk for prompt in category.prompts.all() if prompt.is_active and not prompt.is_optional}
+
+
 def progress_rows(month,readers,configured):
     """Batch a paginated set of authorized Readers; no scoring reconciliation."""
     readers=list(readers);ids=[e.participant_id for e in readers];category_ids=[c.pk for c in configured]
@@ -68,21 +74,23 @@ def progress_rows(month,readers,configured):
     result=[]
     for enrollment in readers:
         for category in configured:
-            required={p['id'] for p in category.frozen_prompt_set} or {p.pk for p in category.prompts.all() if p.is_active}
+            required=required_prompt_ids(category)
             prompts=[]
             for prompt in category.prompts.all():
-                if prompt.pk not in required and category.kind=='bingo':continue
+                if prompt.pk not in required and category.kind=='bingo' and not (prompt.is_active and prompt.is_optional):continue
                 state,book,earned_points,is_photo=states.get((enrollment.participant_id,prompt.pk),('available',None,None,prompt.submission_type=='photo'))
                 prompts.append({'number':prompt.number,'description':prompt.description,'points':prompt.points,
-                    'status':{'reserved':'Pending confirmation','qualified':'Completed','available':'Available','rejected':'Rejected','withdrawn':'Withdrawn','voided':'Voided'}[state] if prompt.pk in required else 'Retired · Not required',
+                    'status':{'reserved':'Pending confirmation','qualified':'Completed','available':'Available','rejected':'Rejected','withdrawn':'Withdrawn','voided':'Voided'}[state] if prompt.is_active else 'Retired · Not required',
                     'state':state,'submission':None if is_photo else book,'photo':book if is_photo else None,
-                    'kind':'SH' if is_photo else 'BOOK','earned_points':earned_points,'required':prompt.pk in required})
+                    'kind':'SH' if is_photo else 'BOOK','earned_points':earned_points,'required':prompt.pk in required,'optional':prompt.is_active and prompt.is_optional})
             completed=sum(p['state']=='qualified' and p['required'] for p in prompts);pending=sum(p['state']=='reserved' and p['required'] for p in prompts)
             award=awards.get((enrollment.participant_id,category.pk))
             team=teams.get(enrollment.participant_id)
             if team is None and (not enrollment.is_active or enrollment.awaiting_scoring_team):team=enrollment.credited_team
             result.append({'reader':enrollment.participant,'team':team,'category':category,
                 'prompts':prompts,'completed':completed,'pending':pending,'remaining':len(required)-completed-pending,'total':len(required),
+                'optional_total':sum(p['optional'] for p in prompts),'optional_completed':sum(p['optional'] and p['state']=='qualified' for p in prompts),
+                'optional_pending':sum(p['optional'] and p['state']=='reserved' for p in prompts),
                 'bonus_earned':bool(award and award.is_active),'earned_bonus':award.bonus_amount_snapshot if award else None,
                 'complete':bool(required and completed==len(required))})
     return result

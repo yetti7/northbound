@@ -86,7 +86,8 @@ class PromptDefinitionForm(forms.Form):
     number=forms.IntegerField(min_value=1,max_value=30,label='Prompt number')
     description=forms.CharField(widget=forms.Textarea(attrs={'rows':4}),label='Full prompt description')
     points=forms.IntegerField(min_value=0,max_value=2147483647,label='Prompt points')
-    is_active=forms.BooleanField(required=False,initial=True,label='Active (required for completion)')
+    is_active=forms.BooleanField(required=False,initial=True,label='Active — Available to readers')
+    is_optional=forms.BooleanField(required=False,label='Optional — Exclude from completion bonus requirements')
     version=forms.CharField(widget=forms.HiddenInput)
 
 
@@ -148,13 +149,13 @@ def save_prompt(*,month_id,kind,actor,values,version,prompt_id=None):
     prompt=ChallengePrompt.objects.select_for_update().filter(pk=prompt_id,category=category).first() if prompt_id else None
     if prompt_id and prompt is None: raise PermissionDenied('The prompt is outside this Challenge/category.')
     if prompt is None: prompt=ChallengePrompt(category=category)
-    fields=('number','description','points','is_active','submission_type')
+    fields=('number','description','points','is_active','submission_type','is_optional')
     before={k:getattr(prompt,k) for k in fields} if prompt.pk else None
     for key,value in values.items():setattr(prompt,key,value)
     after={k:getattr(prompt,k) for k in fields}
     if before==after:return prompt,marker_changed
     if category.enabled and not values['is_active'] and not category.prompts.exclude(pk=prompt.pk).filter(is_active=True).exists():
-        raise ValidationError('An enabled category must retain at least one required prompt.')
+        raise ValidationError('An enabled category must retain at least one active prompt.')
     prompt.save()
     _audit(month,kind,actor,'prompt.updated',prompt.pk,before,after)
     return prompt,True

@@ -1,0 +1,1 @@
+{% if botm_reader.configured_count %}<span>Required BOTM: {{ botm_reader.completed_count }} / {{ botm_reader.configured_count }} completed</span>{% else %}<span>No required BOTM selections</span>{% endif %}{% if botm_reader.optional_count %}<br><span>Optional BOTM: {{ botm_reader.optional_completed_count }} / {{ botm_reader.optional_count }} completed</span>{% endif %}

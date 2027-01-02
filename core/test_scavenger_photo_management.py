@@ -269,16 +269,16 @@ class PhotoManagementTests(TestCase):
         review_prompts(self.book,self.actor,{'scavenger':'qualified'})
         report=reverse('prompt-progress-report',args=[self.group.slug,self.month.pk])
         response=self.client.get(report,{'category':'scavenger','completion':'complete'})
-        self.assertContains(response,'2 / 2 completed');self.assertContains(response,'SH');self.assertContains(response,'BOOK')
+        self.assertContains(response,'2 / 2 required completed');self.assertContains(response,'SH');self.assertContains(response,'BOOK')
         self.assertNotContains(response,photo.discord_message_url)
         self.assertContains(response,self.route('photo-detail',photo))
         category=self.photo_prompt.category;category.refresh_from_db();category.enabled=False;category.save()
         ChallengeMonth.objects.filter(pk=self.month.pk).update(status='completed')
         with override_settings(NORTHBOUND_PROMPT_RESERVATIONS_READY=False):
-            response=self.client.get(report);self.assertContains(response,'2 / 2 completed');self.assertNotContains(response,'Review Photo')
+            response=self.client.get(report);self.assertContains(response,'2 / 2 required completed');self.assertNotContains(response,'Review Photo')
             response=self.client.get(self.route('photo-detail',photo));self.assertContains(response,'Photo Activity History');self.assertNotContains(response,'Correct Photo')
             self.client.force_login(self.reader.user)
-            self.assertContains(self.client.get(reverse('prompt-progress',args=[self.group.slug,self.month.pk])),'2 / 2 completed')
+            self.assertContains(self.client.get(reverse('prompt-progress',args=[self.group.slug,self.month.pk])),'2 / 2 required completed')
         self.client.force_login(self.users['moderator']);self.assertEqual(self.client.get(report).status_code,403)
 
     def test_progress_rejected_withdrawn_voided_states_and_reservation_priority(self):

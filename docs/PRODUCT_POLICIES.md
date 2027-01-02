@@ -400,3 +400,27 @@ Migration 0098 adds only format/cleanup metadata to existing Team message genera
 with preserved defaults, captured IDs and SQLite identity sequences. It neither changes
 scoring nor queues historical deletions merely by being applied. Dev backup is required
 before application; older runtime rollback must preserve subsequent delivery history.
+
+
+## v1.1.9 optional activity classification
+
+BOTM, Bingo and book/photo Scavenger Hunt use independent optional classification
+and availability. The common host label is “Optional — Exclude from completion
+bonus requirements”. Existing entries default to required; retired prompts remain
+retired after migration. Optional qualifications retain normal review, individual
+points, duplicate protection, evidence and Team attribution, but cannot substitute
+for required entries or prevent completion. Optional-only activities award no
+completion bonus. Required and optional progress are reported separately.
+
+Prompt categories freeze only active required identities, including an explicitly
+empty set for optional-only activity. Existing frozen sets and completion-award
+identities/evidence remain immutable. New optional prompts may be added to Active
+Challenges within the existing 30 numbered slots (including retired records).
+Classification is locked once Active or activity exists. Only the previewed,
+audited recovery service may restore retired, unused prompts outside the frozen
+required set as active optional prompts. Current challenge-wide configuration
+authority, signed state, explicit identities, reason and dependency checks are
+mandatory. No migration performs January Production recovery.
+
+Individual TBR reductions are not included. Existing TBR records, award constraints,
+Bingo/TBR exclusivity, reward rules and authoritative score aggregation remain.

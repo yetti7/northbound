@@ -111,7 +111,7 @@ def create_photo_submission(*, month_id, actor, prompt_id, reader_confirmed=None
             'prompt_id':prompt.pk, 'number':prompt.number, 'description':prompt.description,
             'points':prompt.points, 'revision':prompt.revision, 'submission_type':'photo',
             'completion_bonus':prompt.category.completion_bonus,
-            'required_prompt_set':prompt.category.frozen_prompt_set,
+            'required_prompt_set':prompt.category.frozen_prompt_set,'is_optional':prompt.is_optional,
             'selected_at':now.isoformat(), 'selected_by_id':actor.pk})
     if replacement_notice:
         from .reader_rejections import resolve_replacement
@@ -222,7 +222,7 @@ def edit_pending_photo(*, photo_id, actor, version, prompt_id, discord_message_u
         claim.prompt = prompt
         claim.selection_evidence = {'prompt_id':prompt.pk,'number':prompt.number,'description':prompt.description,
             'points':prompt.points,'revision':prompt.revision,'submission_type':'photo',
-            'completion_bonus':prompt.category.completion_bonus,'required_prompt_set':prompt.category.frozen_prompt_set,
+            'completion_bonus':prompt.category.completion_bonus,'required_prompt_set':prompt.category.frozen_prompt_set,'is_optional':prompt.is_optional,
             'selected_at':timezone.now().isoformat(),'selected_by_id':actor.pk}
         claim._photo_selection_edit_actor = actor
         claim.save(update_fields=['prompt','selection_evidence'])

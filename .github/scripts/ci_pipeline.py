@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 
 from ci_common import (DIGEST, PREDICATE, REPOSITORY, ROOT, SHA, VERSION, WORKFLOW,
-                       api, canonical, digest, fingerprint, git, inputs, outputs, pages,
+                       api, canonical, digest, fingerprint, git, inputs, outputs, pages, assert_compatible, runner_provenance,
                        release_version, require, write)
 import ci_receipts as receipts
 from ci_inventory import inventory
@@ -201,20 +201,22 @@ def main():
         reuse = None
         if os.environ['GITHUB_EVENT_NAME'] == 'push' and os.environ['GITHUB_REF'] == 'refs/heads/main':
             reuse = receipts.find_reuse(key, git('rev-parse', 'HEAD'))
-        plan = {'inventory': manifest, 'fingerprint': fp, 'key': key, 'reuse': reuse}
+        plan = {'inventory': manifest, 'fingerprint': fp, 'key': key, 'reuse': reuse, 'runner_provenance':runner_provenance()}
         write(directory / 'plan.json', plan)
-        outputs(reuse=reuse is not None, key=key, inventory=digest(manifest), version=release_version())
+        outputs(reuse=reuse is not None, key=key, inventory=digest(manifest), version=release_version(), fingerprint=canonical(fp).decode())
         print('Inventory:', len(manifest['tests']), 'shard sizes:', list(map(len, manifest['shards'])), 'reuse:', reuse is not None)
     elif args.command == 'seal':
         plan = json.loads((directory / 'plan.json').read_text())
-        require(digest(fingerprint(inventory())) == plan['key'], 'Seal environment differs from preflight')
+        assert_compatible(fingerprint(inventory()),plan['fingerprint'],plan['key'])
         receipt = receipts.seal(plan['inventory'], plan['fingerprint'], directory, plan['reuse'])
+        receipt['runner_provenance']={'preflight':plan['runner_provenance'],'seal':runner_provenance()}
         write(directory / 'validation.json', receipt)
     elif args.command in ('prepare-build', 'candidate'):
         require(os.environ['GITHUB_EVENT_NAME'] == 'push' and os.environ['GITHUB_REF'] == 'refs/heads/main', 'Only main builds candidates')
         sha = git('rev-parse', 'HEAD'); require(sha == os.environ['GITHUB_SHA'], 'Build checkout differs')
         receipt = json.loads((directory / 'validation.json').read_text())
-        receipts.verify_origin(receipt, digest(fingerprint(inventory())), allow_current=True)
+        assert_compatible(fingerprint(inventory()),receipt['fingerprint'],receipt['key'])
+        receipts.verify_origin(receipt, receipt['key'], allow_current=True)
         version = release_version(); require(bool(version), 'Development VERSION cannot create a release candidate')
         if args.command == 'prepare-build':
             registry = channels.Registry(REPOSITORY)

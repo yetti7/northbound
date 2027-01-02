@@ -135,8 +135,15 @@ uses book cards/covers, without a separate Table/Posters switch.
 
 Read a listed book, then submit it normally. Its approved reading pages count as
 Base; a qualifying BOTM completion can add the advertised per-book bonus. There
-may also be a bonus for finishing the full configured set. The list shows your
-pending/completed states and completion progress where available. Selecting or
+may also be a bonus for finishing all **required** selections. Books marked
+**Optional** award their configured individual bonus after qualification, but do
+not count toward or replace required selections. Required and optional progress
+are displayed separately. Completing required selections earns the completion
+bonus regardless of optional progress. Optional-only lists have no completion
+bonus. An entry can contribute its individual bonus only once at a time; existing
+review, revocation and restoration rules still apply.
+
+The list shows pending/completed states. Selecting or
 opening a book is not a completion claim by itself.
 
 ### Themes
@@ -223,6 +230,13 @@ Themes, Immersive Reading, Bingo and Scavenger Hunt book prompts have independen
 statuses. BOTM/TBR selections are searchable. An Exclusive Challenge prevents a new
 Bingo/TBR combination on the same book; Non-exclusive permits independently eligible
 qualifications. Previously earned evidence is preserved when settings change.
+
+BOTM, Bingo and Scavenger Hunt entries marked **Optional** retain their individually
+configured bonus after the normal approval process. They do not substitute for
+required entries or affect the completion bonus for the required set. Required
+and optional progress display separately. Optional-only activities have no
+completion bonus. Scavenger Hunt supports optional book and photo prompts; optional
+completion classification does not relax the Challenge's photo evidence policy.
 
 **Needs Attention** includes your private rejection notices and next steps; staff see
 only the additional review work they are authorized to handle. Historical Challenges

@@ -348,13 +348,15 @@ unless authorized review corrects Approved Pages for a percentage Theme. Review 
 ### Enable and build the list
 
 1. In **Challenge Settings → BOTM Settings**, select **Enable Book of the Month**.
-2. Set **Full BOTM Completion Bonus Pages** if completing the whole configured
-   list should earn an extra reward; use zero for none. Save the settings.
+2. Set **Full BOTM Completion Bonus Pages** if completing all required selections
+   should earn an extra reward; use zero for none. Save the settings.
 3. Open **Books**, or **Book of the Month** on the Challenge, then **Add Book**.
 4. Use **Find on Hardcover**: enter a title, author, ISBN, or Hardcover book/edition URL and choose **Find Book** to select a title,
    or **Clear and Enter Manually** to enter it yourself.
 5. Check **Position**, **Title**, **Author**, **Page Count** and optional
-   **Per-book Bonus Pages**. Choose **Save Book**.
+   **Per-book Bonus Pages**. Select **Optional — Exclude from BOTM completion requirements**
+   for an additional selection that should award its individual bonus without entering
+   the required completion set. The checkbox defaults off. Choose **Save Book**.
 
 A populated list can contain one to nine active books. Bonus pages may be zero.
 The current list uses book cards/covers; it has no separate Table/Posters switch.
@@ -370,8 +372,21 @@ book to an available position. **Delete** is for unused configuration and is
 blocked when history requires preservation. It does not delete the catalog book.
 These configuration actions are for Draft, Upcoming and Active.
 
-Approved qualifying books contribute per-book bonuses. Completing the configured
-set may earn the full-list reward. The awarded set and amount are retained in
+Existing entries remain required. New optional entries may be added during an Active
+Challenge. Classification cannot change once the Challenge is Active or the entry
+has match, Reader-selection or frozen completion history. Before that, an unused
+Draft/Upcoming entry may change classification. Configuration remains restricted
+to challenge-wide Hosts and Platform Owners.
+
+Approved qualifying books contribute per-book bonuses, including optional books.
+Completing all required selections may earn the completion reward. Optional entries
+cannot replace required entries. A list containing only optional entries awards no
+completion bonus. Required and optional progress are shown separately. Adding an
+optional entry preserves the required completion set; existing eligible approved
+submissions can qualify without resubmission. Only one individual bonus per
+Reader/entry may be active at a time. Revocations and restoration retain history.
+
+The awarded set and amount are retained in
 **Match History → Completion Awards**, so later list changes are not a reason
 to assume earlier awards have been rewritten. Check **Currently qualifying**
 versus historical/inactive records before explaining a Reader's total.

@@ -31,7 +31,7 @@ class PhotoSubmissionForm(forms.Form):
     def __init__(self, *args, month, member, photo=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['prompt'].queryset = available_photo_prompts(month, member.pk, photo_id=photo.pk if photo else None)
-        self.fields['prompt'].label_from_instance = lambda p: f'{p.number}. {p.description}'
+        self.fields['prompt'].label_from_instance = lambda p: p.selection_label
         configure_photo_evidence_field(self.fields['discord_message_url'], month)
         if photo:
             self.fields['version'] = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
@@ -79,7 +79,7 @@ class PhotoStaffCorrectionForm(forms.Form):
         from .models import ChallengePrompt
         configure_photo_evidence_field(self.fields['discord_message_url'], photo.month)
         self.fields['prompt'].queryset=ChallengePrompt.objects.filter(category=photo.prompt_claim.category,submission_type='photo').order_by('number')
-        self.fields['prompt'].label_from_instance=lambda p:f'{p.number}. {p.description}'
+        self.fields['prompt'].label_from_instance=lambda p:p.selection_label
 
 
 class PhotoCreditActionForm(forms.Form):

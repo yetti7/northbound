@@ -93,7 +93,7 @@ def _fingerprint(submission):
          'normalized_author', 'title_snapshot', 'author_snapshot', 'page_count_snapshot'))
     state['botm_evidence'] = _rows(BotmBook.objects.filter(month_id=submission.month_id),
         ('id', 'catalog_book_id', 'catalog_edition_id', 'normalized_title', 'normalized_author',
-         'title_snapshot', 'author_snapshot', 'page_count_snapshot', 'bonus_pages', 'is_retired'))
+         'title_snapshot', 'author_snapshot', 'page_count_snapshot', 'bonus_pages', 'is_retired', 'is_optional'))
     state['immersive'] = _rows(ImmersiveRequest.objects.filter(submission=submission))
     state['correction_revision'] = AuditEvent.objects.filter(action='submission.corrected',
         object_type='BookSubmission', object_id=str(submission.pk)).order_by('-pk').values_list('pk', flat=True).first()

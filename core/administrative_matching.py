@@ -159,7 +159,7 @@ def _operate(s, actor, *, domain, entry_id, operation, reason, acknowledge=False
             source_type__in=['botm_book','tbr_book','botm_completion','tbr_completion']).values_list('source_reference',flat=True))}
     AuditEvent.objects.create(actor=actor,group=s.month.group,action='submission.credit_'+operation,
         object_type='BookSubmission',object_id=str(s.pk),summary=json.dumps(payload,default=str,sort_keys=True))
-    return {'before':before,'after':after,'before_qualifying':before_qualifying,'entry_title':book.title_snapshot,'qualifies':match.is_qualifying,
+    return {'before':before,'after':after,'before_qualifying':before_qualifying,'entry_title':book.title_snapshot,'is_optional':getattr(book, 'is_optional', False),'qualifies':match.is_qualifying,
             'bonus_change':after['bonus_pages']-before['bonus_pages'], 'identity_conflict':strength=='conflict'}
 
 
@@ -238,7 +238,7 @@ class CreditForm(forms.Form):
         current = model.objects.filter(submission=submission, status='confirmed', is_qualifying=True).first()
         self.initial['source_entry'] = getattr(current, field + '_id') if current else None
         self.current_match = current
-        self.fields['entry'].label_from_instance=lambda book:book.title_snapshot+' — '+book.author_snapshot
+        self.fields['entry'].label_from_instance=lambda book:book.title_snapshot+' — '+book.author_snapshot+(' — Optional' if getattr(book, 'is_optional', False) else '')
 
     def operation_data(self,domain):
         values = dict(domain=domain,entry_id=self.cleaned_data['entry'].pk,operation=self.cleaned_data['operation'],
