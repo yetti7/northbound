@@ -1258,18 +1258,25 @@ class BotmBookForm(forms.ModelForm):
         model = BotmBook
         fields = (
             "position", "title_snapshot", "author_snapshot", "page_count_snapshot",
-            "cover_url_snapshot", "source_url_snapshot", "bonus_pages",
+            "cover_url_snapshot", "source_url_snapshot", "bonus_pages", "is_optional",
         )
         labels = {
             "title_snapshot": "Title", "author_snapshot": "Author",
             "page_count_snapshot": "Page Count", "cover_url_snapshot": "Cover URL",
             "source_url_snapshot": "Source URL", "bonus_pages": "Per-book Bonus Pages",
+            "is_optional": "Optional — Exclude from BOTM completion requirements",
         }
-        help_texts = {"bonus_pages": "Use 0 when this book has no bonus."}
+        help_texts = {
+            "bonus_pages": "Use 0 when this book has no bonus.",
+            "is_optional": "Awards its configured individual bonus but is not required for the BOTM completion bonus.",
+        }
 
     def __init__(self, *args, month, **kwargs):
         super().__init__(*args, **kwargs)
         self.month = month
+        if self.instance.pk and self.instance.classification_locked:
+            self.fields["is_optional"].disabled = True
+            self.fields["is_optional"].help_text += " Classification is locked for this entry."
         self.fields["position"].widget = forms.Select(choices=[(value, value) for value in range(1, 10)])
         if not self.is_bound and not self.instance.pk:
             used = set(month.botm_books.filter(is_retired=False).values_list("position", flat=True))

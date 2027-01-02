@@ -107,7 +107,7 @@ class BotmReaderPresentationTests(TestCase):
         self.client.force_login(self.reader_user)
         response = self.client.get(self.url)
         self.assertContains(response, "1 / 3 completed")
-        self.assertContains(response, "Complete all 3 to earn +200 bonus pages.")
+        self.assertContains(response, "Complete all 3 required selections to earn +200 bonus pages.")
         self.assertEqual(response.content.decode().count("book-completion-overlay"), 1)
         self.assertContains(response, ">Completed<")
         self.assertContains(response, ">Pending<")

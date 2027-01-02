@@ -1752,6 +1752,7 @@ class BotmBook(models.Model):
     normalized_author = models.CharField(max_length=300, editable=False)
     bonus_pages = models.PositiveIntegerField(default=0)
     is_retired = models.BooleanField(default=False)
+    is_optional = models.BooleanField(default=False)
     # Presentation only: matching and awards continue to use the snapshots.
     display_title = models.CharField(max_length=300, null=True, blank=True)
     display_author = models.CharField(max_length=300, null=True, blank=True)
@@ -1807,7 +1808,23 @@ class BotmBook(models.Model):
             ),
         ]
 
+    @property
+    def classification_locked(self):
+        if not self.pk:
+            return False
+        return (
+            ChallengeMonth.objects.filter(pk=self.month_id).exclude(
+                status__in=[ChallengeMonth.Status.DRAFT, ChallengeMonth.Status.UPCOMING]
+            ).exists()
+            or self.matches.exists()
+            or self.reader_selected_submissions.exists()
+            or self.completion_award_snapshots.exists()
+        )
+
     def clean(self):
+        previous = type(self).objects.filter(pk=self.pk).values("is_optional").first() if self.pk else None
+        if previous and previous["is_optional"] != self.is_optional and self.classification_locked:
+            raise ValidationError({"is_optional": "Required/optional classification is locked once the Challenge is Active or entry history exists."})
         self.normalized_title = normalize_book_identity(self.title_snapshot)
         self.normalized_author = normalize_book_identity(self.author_snapshot)
         errors = {}

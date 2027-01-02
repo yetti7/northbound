@@ -89,7 +89,7 @@ def preview_selection(*, data, month, participant, actor, allow_finalizing=False
                 reason = suggestion_reason(submission, book)
                 if reason and not book.selection_unavailable:
                     suggestions.append({'title': book.title_snapshot, 'author': book.author_snapshot,
-                                        'token': book.selection_token, 'entry': book.pk, 'message': reason})
+                                        'token': book.selection_token, 'entry': book.pk, 'message': reason, 'is_optional': getattr(book, 'is_optional', False)})
             # Ambiguity is explicit; large candidate sets are intentionally suppressed.
             if 0 < len(suggestions) <= 3:
                 state, message = 'suggested', 'Possible match; identity requires review. You may continue without selecting.'

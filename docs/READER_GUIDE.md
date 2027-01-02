@@ -135,8 +135,15 @@ uses book cards/covers, without a separate Table/Posters switch.
 
 Read a listed book, then submit it normally. Its approved reading pages count as
 Base; a qualifying BOTM completion can add the advertised per-book bonus. There
-may also be a bonus for finishing the full configured set. The list shows your
-pending/completed states and completion progress where available. Selecting or
+may also be a bonus for finishing all **required** selections. Books marked
+**Optional** award their configured individual bonus after qualification, but do
+not count toward or replace required selections. Required and optional progress
+are displayed separately. Completing required selections earns the completion
+bonus regardless of optional progress. Optional-only lists have no completion
+bonus. An entry can contribute its individual bonus only once at a time; existing
+review, revocation and restoration rules still apply.
+
+The list shows pending/completed states. Selecting or
 opening a book is not a completion claim by itself.
 
 ### Themes

@@ -52,7 +52,7 @@ def add_botm_book(*, month, actor, values):
     month = _locked_month(month, actor)
     book = BotmBook(month=month, **values)
     _save(book)
-    _audit(actor, month, "botm.book_created", book, f"Added BOTM book {book.title_snapshot} at position {book.position} for {month.name}.")
+    _audit(actor, month, "botm.book_created", book, f"Added {'optional' if book.is_optional else 'required'} BOTM book {book.title_snapshot} at position {book.position} for {month.name}.")
     from .botm_matching import synchronize_challenge
     synchronize_challenge(month)
     return book
@@ -85,7 +85,7 @@ def update_botm_book(*, month, book, actor, values):
         displaced.position = old_position
         displaced.is_retired = False
         _save(displaced)
-    _audit(actor, month, "botm.book_updated", book, f"Updated BOTM book {old_title} for {month.name}; position {old_position} to {book.position}.")
+    _audit(actor, month, "botm.book_updated", book, f"Updated BOTM book {old_title} for {month.name}; position {old_position} to {book.position}; classification {'optional' if book.is_optional else 'required'}.")
     from .botm_matching import synchronize_challenge
     synchronize_challenge(month)
     return book

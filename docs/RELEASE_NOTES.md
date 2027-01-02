@@ -1,5 +1,17 @@
 # Release notes
 
+## Northbound v1.1.9 — Optional Book of the Month entries
+
+Optional BOTM entries award their configured individual bonus without entering the
+required completion set. Existing entries remain required; optional selections
+cannot replace required selections or revoke an existing unchanged-set completion
+bonus. Required and optional progress are displayed separately.
+
+Includes migration `0100_botm_optional_entries`. See the
+[release notes](V1_1_9_RELEASE_NOTES.md) and
+[migration/rollback guidance](V1_1_9_OPTIONAL_BOTM.md#migration-and-rollback).
+Dev acceptance passed. Production deployment remains a separate operation.
+
 ## Northbound v1.1.8 — Prepared, unpublished
 
 Bounded SQLite contention handling makes individual and bulk progress checkpoint

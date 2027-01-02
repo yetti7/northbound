@@ -173,11 +173,11 @@ def _reading_cards(month, ids, bounds, *, achievements):
                                         (BotmMatch, 'botm_book_id', 'botm', 'BOTM qualifications')]:
             count = model.objects.filter(month=month, participant_id__in=ids, submission__in=books,
                 status='confirmed', is_qualifying=True).values(field).distinct().count()
-            cards.append(_card(key, label, count))
+            cards.append(_card(key, label, count, 'Includes required and optional entries.' if key == 'botm' else ''))
         cards.append(_card('immersive', 'Active approved Immersive achievements',
             ImmersiveRequest.objects.filter(submission__in=books, status='approved', is_active=True).count()))
         for model, key, label in [(PersonalTBRCompletionAward, 'tbr_completion', 'Personal TBR completion achievements'),
-                                   (BotmCompletionAward, 'botm_completion', 'BOTM completion achievements')]:
+                                   (BotmCompletionAward, 'botm_completion', 'Required BOTM completion achievements')]:
             awards = _bounded(model.objects.filter(month=month, participant_id__in=ids, is_qualifying=True), 'effective_date', bounds)
             references = set(ModifierProvenance.objects.filter(month=month, participant_id__in=ids, is_active=True,
                 source_type=key).values_list('source_reference', flat=True))

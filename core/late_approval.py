@@ -88,7 +88,7 @@ def matching_configuration(submission):
         "rates": [month.botm_enabled, month.botm_completion_bonus_pages,
                   month.tbr_enabled, month.tbr_book_bonus_pages, month.tbr_completion_bonus_pages],
         "botm": list(BotmBook.objects.filter(month=month).order_by("pk").values(
-            *ENTRY_FIELDS, "catalog_edition_id", "is_retired", "bonus_pages")),
+            *ENTRY_FIELDS, "catalog_edition_id", "is_retired", "bonus_pages", "is_optional")),
         "tbr": list(PersonalTBRBook.objects.filter(
             personal_tbr__enrollment__month=month,
             personal_tbr__enrollment__participant=submission.participant,
@@ -183,11 +183,17 @@ def award_matches(submission, *, reviewed_at, holds):
             rewards._synchronize_locked_reward(match, late_approval=True)
         matched = match_model.objects.filter(month=month, participant=submission.participant,
                                               status="confirmed", is_qualifying=True)
-        current_ids = {entry.pk for entry in books}
+        completion_books = [entry for entry in books if domain != "botm" or not entry.is_optional]
+        if domain == "botm":
+            snapshots = {pk: item for pk, item in snapshots.items() if not item.get("is_optional", False)}
+            matched = matched.filter(botm_book__is_optional=False, botm_book__is_retired=False)
+        current_ids = {entry.pk for entry in completion_books}
+        if not current_ids:
+            continue
         if current_ids != set(matched.values_list(f"{field}_id", flat=True)) or (domain == "tbr" and len(current_ids) != 9):
             continue
         if (not known_rate or current_ids != snapshots.keys()
-                or not all(_entry_matches_snapshot(entry, snapshots[entry.pk]) for entry in books)
+                or not all(_entry_matches_snapshot(entry, snapshots[entry.pk]) for entry in completion_books)
                 or any((row.submission.accepted_at or row.submission.submitted_at) > submission.accepted_at
                        or row.submission.completed_on > submission.accepted_completed_on
                        for row in matched.select_related("submission"))):

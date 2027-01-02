@@ -34,7 +34,7 @@ def record_acceptance(submission, *, enrollment, themes, immersive_requested):
             "enabled": month.botm_enabled,
             "completion_bonus_pages": month.botm_completion_bonus_pages,
             "books": list(month.botm_books.filter(is_retired=False).order_by("pk").values(
-                "id", "catalog_book_id", "catalog_edition_id", "normalized_title", "normalized_author", "bonus_pages",
+                "id", "catalog_book_id", "catalog_edition_id", "normalized_title", "normalized_author", "bonus_pages", "is_optional",
             )),
         },
         "tbr": {

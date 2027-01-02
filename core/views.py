@@ -3864,9 +3864,15 @@ def team_detail(request, group_slug, month_pk, pk):
         month=month, participant_id__in=reporting_ids,
         status=PersonalTBRMatch.Status.CONFIRMED, is_qualifying=True,
     ).values_list("participant_id", "personal_tbr_book_id")) if progress_access else set()
-    botm_count = month.botm_books.filter(is_retired=False).count() if progress_access else 0
+    botm_count = month.botm_books.filter(is_retired=False, is_optional=False).count() if progress_access else 0
     botm_completed = set(BotmMatch.objects.filter(
-        month=month, participant_id__in=reporting_ids, botm_book__is_retired=False,
+        month=month, participant_id__in=reporting_ids, botm_book__is_retired=False, botm_book__is_optional=False,
+        status=BotmMatch.Status.CONFIRMED, is_qualifying=True,
+    ).values_list("participant_id", "botm_book_id")) if progress_access else set()
+
+    optional_botm_count = month.botm_books.filter(is_retired=False, is_optional=True).count() if progress_access else 0
+    optional_botm_completed = set(BotmMatch.objects.filter(
+        month=month, participant_id__in=reporting_ids, botm_book__is_retired=False, botm_book__is_optional=True,
         status=BotmMatch.Status.CONFIRMED, is_qualifying=True,
     ).values_list("participant_id", "botm_book_id")) if progress_access else set()
 
@@ -3884,6 +3890,8 @@ def team_detail(request, group_slug, month_pk, pk):
         personal_tbr = tbrs.get(participant_id)
         assignment.tbr_total = personal_tbr.books.count() if personal_tbr else None
         assignment.tbr_completed = len({book_id for reader_id, book_id in tbr_completed if reader_id == participant_id}) if personal_tbr else None
+        assignment.optional_botm_total = optional_botm_count
+        assignment.optional_botm_completed = len({book_id for reader_id, book_id in optional_botm_completed if reader_id == participant_id})
         assignment.botm_total = botm_count
         assignment.botm_completed = len({book_id for reader_id, book_id in botm_completed if reader_id == participant_id})
 

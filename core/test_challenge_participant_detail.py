@@ -186,7 +186,7 @@ class ChallengeParticipantDetailTests(TestCase):
         response = self.get_as("host")
         self.assertContains(response, "<dt>Themes</dt><dd>0 / 0</dd>", html=True)
         self.assertContains(response, "<dt>Personal TBR</dt><dd>Not registered</dd>", html=True)
-        self.assertContains(response, "<dt>BOTM</dt><dd>0 / 0</dd>", html=True)
+        self.assertContains(response, "<dt>BOTM</dt><dd><span>No required BOTM selections</span></dd>", html=True)
         self.assertEqual(response.context["participant"], self.members["reader"])
         self.assertEqual(response.context["month"], self.month)
 
@@ -237,7 +237,7 @@ class ChallengeParticipantDetailTests(TestCase):
         response = self.get_as("host")
         self.assertContains(response, "<dt>Themes</dt><dd>1 / 1</dd>", html=True)
         self.assertContains(response, "<dt>Personal TBR</dt><dd>1 / 2</dd>", html=True)
-        self.assertContains(response, "<dt>BOTM</dt><dd>1 / 1</dd>", html=True)
+        self.assertContains(response, "<dt>BOTM</dt><dd><span>Required BOTM: 1 / 1 completed</span></dd>", html=True)
         self.assertContains(response, "TBR 1")
         self.assertContains(response, "Pending")
         self.assertContains(response, "BOTM One")
